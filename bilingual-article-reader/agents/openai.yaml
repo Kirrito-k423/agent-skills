@@ -1,0 +1,4 @@
+interface:
+  display_name: "英文文章双栏精读"
+  short_description: "保留英文术语和原文强调，逐句翻译、独立复核并生成带图译和点注的双栏精读页"
+  default_prompt: "使用 $bilingual-article-reader 将这篇英文文章做成可离线打开的中英逐句对照 HTML，并解释我标出的难点。"

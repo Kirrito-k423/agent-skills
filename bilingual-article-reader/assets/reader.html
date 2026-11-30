@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>双语精读</title>
+<style>
+:root {
+  --paper: #fbfaf6;
+  --ink: #222c2a;
+  --muted: #55645e;
+  --rule: #d7ded7;
+  --green: #1b6353;
+  --paired: #dfefe7;
+  --purple: #69398b;
+  --note-paper: #f3eafa;
+  --sans: "Inter", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  --serif: "STIX Two Text", "Iowan Old Style", Georgia, "Songti SC", "Noto Serif CJK SC", serif;
+  font-family: var(--sans);
+  color: var(--ink);
+  background: var(--paper);
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+[hidden] { display: none !important; }
+button, summary, a { -webkit-tap-highlight-color: transparent; }
+button { color: inherit; font: inherit; }
+a { color: var(--green); text-underline-offset: .2em; }
+:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+button { cursor: pointer; }
+.wrap { width: min(100% - 76px, 1410px); margin-inline: auto; }
+.reader-header { padding: 20px 0 28px; }
+.mast { display: flex; gap: 12px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--rule); padding-bottom: 13px; }
+.mast-name, .source { font-size: 14px; font-weight: 650; }
+.mast-name { color: var(--green); display: inline-flex; align-items: center; gap: 9px; }
+.mast-mark { width: 22px; height: 19px; display: inline-block; border: 1.5px solid currentColor; border-radius: 2px 2px 4px 4px; background: linear-gradient(90deg, transparent 47%, currentColor 47% 53%, transparent 53%); }
+.source { text-decoration: none; }
+.source-links { display: flex; flex-wrap: wrap; gap: 14px; }
+.source:hover { text-decoration: underline; }
+.source::after { content: " ↗"; }
+h1 { font: 540 clamp(32px, 4.1vw, 62px)/1.1 var(--serif); letter-spacing: -.035em; max-width: 36ch; margin: .55em 0 .22em; overflow-wrap: anywhere; text-wrap: balance; }
+.subtitle { color: var(--ink); font-size: clamp(17px, 1.6vw, 23px); line-height: 1.58; margin: .4em 0; }
+.credit { margin: 10px 0 0; color: var(--muted); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-line; }
+.layout { display: grid; grid-template-columns: clamp(142px, 13.5vw, 195px) minmax(0, 1fr); gap: clamp(20px, 3vw, 48px); padding-bottom: 5rem; }
+.contents { position: sticky; top: 14px; align-self: start; }
+.contents details { border-top: 1px solid var(--rule); padding: 14px 0; }
+.contents summary { color: var(--muted); cursor: pointer; font-size: 13px; font-weight: 650; }
+.contents nav { display: grid; gap: 4px; max-height: 51vh; overflow: auto; padding: 10px 3px 3px; }
+.contents a { color: var(--muted); border-inline-start: 2px solid var(--rule); padding: .3em 0 .3em 9px; font-size: 13px; text-decoration: none; line-height: 1.45; overflow-wrap: anywhere; }
+.contents a[data-nested] { padding-inline-start: 18px; font-size: 12px; }
+.contents a[aria-current], .contents a:hover { border-color: var(--green); color: var(--green); }
+.legend { margin: 12px 0 0; padding: 0; font-size: 12px; line-height: 1.65; color: var(--muted); list-style: none; }
+.legend li { margin-top: 6px; }
+.legend li::before { content: ""; display: inline-block; vertical-align: -.01em; width: .66em; height: .66em; margin-inline-end: 6px; border-radius: 2px; background: var(--paired); border: 1px solid #8bb9a5; }
+.legend .legend-note::before { background: var(--note-paper); border: 1px dashed var(--purple); }
+#article { min-width: 0; }
+.pair, .sentence, .section-title, .language-head {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.cell { min-width: 0; padding-inline: clamp(12px, 1.8vw, 29px); overflow-wrap: anywhere; }
+.cell.zh { border-inline-start: 1px solid var(--rule); }
+.language-head { position: sticky; z-index: 2; top: 0; color: var(--green); font-size: 13px; font-weight: 650; line-height: 1.5; background: var(--paper); border-block: 1px solid var(--rule); }
+.language-head .cell { padding-block: 9px; }
+.section { scroll-margin-block-start: 54px; }
+.section-title { font: 620 clamp(19px, 2.2vw, 31px)/1.33 var(--serif); letter-spacing: -.013em; margin: 0; }
+.section-title .cell { padding-block: 24px 12px; }
+.section-title .zh { font-size: .86em; align-content: center; }
+.section + .section { margin-top: 1.45rem; border-block-start: 1px solid var(--rule); }
+.paragraph { margin: 0; }
+.paragraph + .paragraph { margin-block-start: .9rem; }
+.sentence { font: 400 clamp(16px, 1.42vw, 21px)/1.55 var(--serif); border-radius: 3px; }
+.sentence .cell { padding-block: .24em; transition: background-color 170ms ease, box-shadow 170ms ease; }
+.sentence .cell.zh { font: 400 .9em/1.78 var(--sans); }
+.sentence.is-active .cell { background-color: var(--paired); }
+.sentence.is-active .en { box-shadow: inset 3px 0 var(--green); }
+.sentence:focus-visible { outline-offset: -2px; }
+strong, b { font-weight: 700; }
+mark { background: #ffeda4; color: inherit; }
+code, kbd { font: .87em ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.note {
+  display: inline; padding: 0 .08em; border: 0; border-bottom: 1px dotted var(--purple); border-radius: .12em;
+  color: var(--purple); background-color: var(--note-paper); font: inherit; line-height: inherit;
+  text-align: inherit; overflow-wrap: anywhere; box-decoration-break: clone; -webkit-box-decoration-break: clone;
+}
+.note:hover, .note:focus-visible { background-color: #e4cfef; }
+mark .note, [style*="background-color"] .note { background-color: transparent; }
+[style*="color:"] .note { color: inherit; }
+.note:focus-visible { outline-color: var(--purple); }
+.figure { margin: 1.1rem 0 .3rem; padding-block: .65rem; border-block: 1px solid var(--rule); }
+.figure-images .cell { display: grid; align-content: center; padding-block: .3rem; }
+.image-open { display: block; background: white; border: 1px solid var(--rule); border-radius: 3px; padding: 4px; cursor: zoom-in; width: 100%; }
+.image-open img { display: block; width: 100%; height: auto; }
+.pending { padding: .8rem; border: 1px dashed var(--rule); font-size: 13px; color: var(--muted); }
+.figure figcaption { margin: .5rem 0 0; }
+.figure figcaption .sentence { font-size: clamp(14px, 1.1vw, 17px); }
+.figure-labels { margin: .6rem clamp(12px, 1.8vw, 29px); font-size: 13px; }
+.figure-labels summary { color: var(--green); cursor: pointer; }
+.figure-labels td { padding: .3rem .8rem .2rem 0; vertical-align: top; overflow-wrap: anywhere; }
+.figure-labels table { margin-top: .4rem; border-collapse: collapse; }
+dialog { border: 1px solid var(--rule); border-radius: 10px; padding: 0; color: var(--ink); background: var(--paper); box-shadow: 0 18px 70px #15281c30; }
+dialog::backdrop { background: #18231e59; }
+.note-panel { width: min(540px, calc(100vw - 32px)); max-height: min(80dvh, 660px); }
+.dialog-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--rule); padding: 13px 22px; }
+.dialog-context { color: var(--purple); font-size: 13px; font-weight: 650; }
+.close { background: transparent; border: 1px solid var(--rule); border-radius: 5px; font-size: 13px; padding: 6px 11px; }
+.close:hover { border-color: var(--muted); }
+.note-content { padding: 20px 24px 25px; }
+#note-title { margin: 0; font: 650 23px/1.5 var(--serif); overflow-wrap: anywhere; }
+#note-body { margin: .6em 0 0; font-size: 16px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+.image-panel { width: fit-content; max-width: 96vw; max-height: 93dvh; }
+.image-panel .dialog-header { position: sticky; z-index: 1; top: 0; background: var(--paper); }
+.image-scroll { max-height: 77vh; overflow: auto; padding: 8px; background: white; }
+.image-scroll img { display: block; width: auto; max-width: none; height: auto; }
+@media (max-width: 900px) {
+  .wrap { width: min(100% - 42px, 900px); }
+  .layout { display: block; }
+  .contents { position: static; }
+  .contents details { padding: 9px 0; }
+  .contents nav { max-height: 28vh; }
+  .legend { display: flex; gap: 16px; flex-wrap: wrap; margin: 0 0 12px; }
+  .legend li { margin: 0; }
+  .reader-header { padding-bottom: 15px; }
+}
+@media (max-width: 540px) {
+  .wrap { width: calc(100% - 22px); }
+  .reader-header { padding-top: 12px; }
+  h1 { font-size: 30px; }
+  .cell { padding-inline: 7px; }
+  .sentence { font-size: 16px; }
+  .sentence .cell.zh { font-size: 14px; }
+  .section-title .cell { padding-block: 16px 8px; }
+  .section-title { font-size: 19px; }
+  .legend { gap: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { .sentence .cell { transition: none; } }
+@media print {
+  .wrap { width: 100%; }
+  .layout { display: block; padding: 0; }
+  .contents, .source, dialog { display: none; }
+  .language-head { position: static; }
+  .sentence { break-inside: avoid; }
+  .figure { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<header class="reader-header wrap">
+  <div class="mast">
+    <span class="mast-name"><span class="mast-mark" aria-hidden="true"></span>双语精读</span>
+    <div class="source-links">
+      <a id="source" class="source" rel="noopener noreferrer" target="_blank" hidden>查看原文</a>
+      <a id="license" class="source" rel="license noopener noreferrer" target="_blank" hidden>许可协议</a>
+    </div>
+  </div>
+  <h1 id="document-title"></h1>
+  <p id="subtitle" class="subtitle" hidden></p>
+  <p id="credit" class="credit" hidden></p>
+</header>
+<main class="layout wrap">
+  <aside class="contents" aria-label="文章导航与阅读操作">
+    <details id="toc" open>
+      <summary>章节目录</summary>
+      <nav id="toc-links" aria-label="章节"></nav>
+    </details>
+    <ul class="legend">
+      <li>悬停或聚焦句子对照阅读</li>
+      <li class="legend-note" hidden>点击紫色词组查看解释</li>
+    </ul>
+  </aside>
+  <article id="article" aria-labelledby="document-title">
+    <div class="language-head" aria-hidden="true">
+      <span class="cell en" lang="en">English</span>
+      <span class="cell zh">中文译文</span>
+    </div>
+  </article>
+</main>
+<dialog id="note-dialog" class="note-panel" aria-labelledby="note-title">
+  <div class="dialog-header"><span class="dialog-context">理解注释</span><button type="button" class="close" autofocus>关闭</button></div>
+  <div class="note-content"><h2 id="note-title"></h2><p id="note-body"></p></div>
+</dialog>
+<dialog id="image-dialog" class="image-panel" aria-labelledby="image-title">
+  <div class="dialog-header"><span id="image-title">图像细节</span><button type="button" class="close" autofocus>关闭</button></div>
+  <div class="image-scroll"><img id="enlarged-image" alt=""></div>
+</dialog>
+<script type="application/json" id="reader-data">__READER_DATA__</script>
+<script>
+(() => {
+  'use strict';
+  const data = JSON.parse(document.getElementById('reader-data').textContent);
+  const article = document.getElementById('article');
+  const tocLinks = document.getElementById('toc-links');
+  const tocDetails = document.getElementById('toc');
+  const sectionLinks = new Map();
+  const sections = [];
+  const noteDialog = document.getElementById('note-dialog');
+  const imageDialog = document.getElementById('image-dialog');
+  const imageView = document.getElementById('enlarged-image');
+  let dialogTrigger;
+  let activeSentence;
+
+  function element(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text != null) node.textContent = text;
+    return node;
+  }
+  function cell(side) {
+    const node = element('span', 'cell ' + side);
+    node.lang = side === 'en' ? 'en' : 'zh-CN';
+    return node;
+  }
+  // 仅在渲染器已清洗的行内正文中解析 HTML。注释、著录、图中标签使用纯文本。
+  function appendBilingual(row, pair) {
+    for (const side of ['en', 'zh']) {
+      const node = cell(side);
+      node.innerHTML = pair[side];
+      row.append(node);
+    }
+    return row;
+  }
+  function sentence(pair) {
+    const row = appendBilingual(element('span', 'sentence'), pair);
+    row.dataset.sentence = pair.id;
+    row.id = 'sentence-' + pair.id;
+    row.tabIndex = 0;
+    return row;
+  }
+  function paragraph(block) {
+    const node = element('p', 'paragraph');
+    node.dataset.paragraph = block.id;
+    for (const pair of block.sentences) node.append(sentence(pair));
+    return node;
+  }
+  function figure(block) {
+    const node = element('figure', 'figure');
+    node.dataset.figure = block.id;
+    const images = element('div', 'pair figure-images');
+    for (const side of ['en', 'zh']) {
+      const frame = cell(side);
+      if (block[side + '_src']) {
+        const button = element('button', 'image-open');
+        button.type = 'button';
+        button.setAttribute('aria-label', side === 'en' ? '放大英文原图' : '放大中文译图');
+        button.setAttribute('aria-haspopup', 'dialog');
+        const img = element('img');
+        img.loading = 'lazy';
+        img.alt = block[side + '_alt'] || '';
+        img.src = block[side + '_src'];
+        button.append(img);
+        frame.append(button);
+      } else {
+        frame.append(element('span', 'pending', '译图待核验'));
+      }
+      if (side === 'zh' && block.status === 'pending' && block.zh_src) {
+        frame.append(element('span', 'pending', '译图待核验'));
+      }
+      images.append(frame);
+    }
+    node.append(images);
+    if (block.captions?.length) {
+      const caption = element('figcaption');
+      for (const pair of block.captions) caption.append(sentence(pair));
+      node.append(caption);
+    }
+    if (block.labels?.length) {
+      const details = element('details', 'figure-labels');
+      const table = element('table');
+      for (const label of block.labels) {
+        const row = table.insertRow();
+        row.insertCell().textContent = label.en;
+        row.cells[0].lang = 'en';
+        row.insertCell().textContent = label.zh;
+      }
+      details.append(element('summary', '', '图中文字对照'), table);
+      node.append(details);
+    }
+    return node;
+  }
+  const title = document.getElementById('document-title');
+  title.textContent = data.title;
+  document.title = title.textContent + ' · 双语精读';
+  for (const key of ['credit', 'subtitle']) {
+    if (data[key]) {
+      const node = document.getElementById(key);
+      node.textContent = data[key];
+      node.hidden = false;
+    }
+  }
+  for (const key of ['source', 'license']) {
+    const url = data[key + '_url'];
+    if (url && /^https?:\/\//i.test(url)) {
+      const link = document.getElementById(key);
+      link.href = url;
+      link.hidden = false;
+    }
+  }
+  for (const item of data.sections) {
+    const section = element('section', 'section');
+    section.id = 'section-' + item.id;
+    section.dataset.section = item.id;
+    const level = Math.max(2, Math.min(6, (Number(item.level) || 1) + 1));
+    const heading = appendBilingual(element('h' + level, 'section-title'), item);
+    section.append(heading);
+    for (const block of item.blocks) {
+      section.append(block.type === 'figure' ? figure(block) : paragraph(block));
+    }
+    article.append(section);
+    sections.push(section);
+    const link = element('a', '', heading.querySelector('.zh').textContent || heading.querySelector('.en').textContent);
+    link.href = '#' + encodeURIComponent(section.id);
+    if (item.level > 1) link.dataset.nested = '';
+    sectionLinks.set(section, link);
+    tocLinks.append(link);
+  }
+  const compactLayout = matchMedia('(max-width: 900px)');
+  const setTocMode = () => { tocDetails.open = !compactLayout.matches; };
+  setTocMode();
+  compactLayout.addEventListener('change', setTocMode);
+  let currentSection;
+  let scrollFrame = 0;
+  function updateToc() {
+    scrollFrame = 0;
+    let current = sections[0];
+    for (const next of sections) {
+      if (!next.getClientRects().length) continue;
+      if (next.getBoundingClientRect().top > 90) break;
+      current = next;
+    }
+    if (current && current !== currentSection) {
+      sectionLinks.get(currentSection)?.removeAttribute('aria-current');
+      sectionLinks.get(current).setAttribute('aria-current', 'location');
+      currentSection = current;
+    }
+  }
+  updateToc();
+  window.addEventListener('scroll', () => {
+    if (!scrollFrame) scrollFrame = requestAnimationFrame(updateToc);
+  }, {passive: true});
+  function activate(row) {
+    if (activeSentence === row) return;
+    activeSentence?.classList.remove('is-active');
+    activeSentence = row;
+    row?.classList.add('is-active');
+  }
+  article.addEventListener('pointerover', event => activate(event.target.closest('.sentence')));
+  article.addEventListener('pointerdown', event => activate(event.target.closest('.sentence')));
+  article.addEventListener('pointerleave', () => activate(article.querySelector('.sentence:focus-within')));
+  article.addEventListener('focusin', event => activate(event.target.closest('.sentence')));
+  article.addEventListener('focusout', event => activate(event.relatedTarget?.closest?.('.sentence')));
+  for (const button of document.querySelectorAll('.note[data-note]')) {
+    button.type = 'button';
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.setAttribute('aria-controls', 'note-dialog');
+  }
+  document.querySelector('.legend-note').hidden = !document.querySelector('.note[data-note]');
+  document.addEventListener('click', event => {
+    const note = event.target.closest('.note[data-note]');
+    if (note && Object.hasOwn(data.notes || {}, note.dataset.note)) {
+      const entry = data.notes[note.dataset.note];
+      document.getElementById('note-title').textContent = entry.title;
+      document.getElementById('note-body').textContent = entry.body;
+      dialogTrigger = note;
+      noteDialog.showModal();
+      return;
+    }
+    const button = event.target.closest('.image-open');
+    if (button) {
+      const img = button.querySelector('img');
+      dialogTrigger = button;
+      imageView.alt = img.alt;
+      imageView.src = img.src;
+      imageDialog.showModal();
+    }
+  });
+  for (const dialog of [noteDialog, imageDialog]) {
+    dialog.querySelector('.close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', event => {
+      if (event.target !== dialog) return;
+      const box = dialog.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right ||
+          event.clientY < box.top || event.clientY > box.bottom) dialog.close();
+    });
+    dialog.addEventListener('close', () => {
+      dialogTrigger?.focus({preventScroll: true});
+      dialogTrigger = undefined;
+    });
+  }
+})();
+</script>
+</body>
+</html>
