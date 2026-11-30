@@ -76,6 +76,21 @@ h1 { font: 540 clamp(32px, 4.1vw, 62px)/1.1 var(--serif); letter-spacing: -.035e
 .sentence.is-active .cell { background-color: var(--paired); }
 .sentence.is-active .en { box-shadow: inset 3px 0 var(--green); }
 .sentence:focus-visible { outline-offset: -2px; }
+.sentence, .figure { scroll-margin-top: 50px; }
+.table-block { margin-block: .55rem; }
+.table-block .sentence { border-bottom: 1px solid var(--rule); font: 14px/1.45 var(--sans); }
+.table-block .sentence:first-child { color: var(--green); background: #f1f4ef; }
+.table-block .sentence .cell { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: .4rem; padding-block: .55rem; font: inherit; }
+.table-block .cell > span { min-width: 0; }
+.table-block .cell > span + span { border-left: 1px solid var(--rule); padding-left: .35rem; }
+.algorithm-block .sentence, .equation-block .sentence { font: 14px/1.6 ui-monospace, Menlo, monospace; }
+.algorithm-block .sentence .cell.zh, .equation-block .sentence .cell.zh { font: inherit; }
+@media (max-width: 700px) {
+  .table-block .sentence .cell { display: block; }
+  .table-block .cell > span { display: block; }
+  .table-block .cell > span + span { border-left: none; padding-left: 0; margin-top: .25em; }
+  .table-block .cell > [data-column]::before { content: attr(data-column) " · "; color: var(--muted); font-size: .85em; }
+}
 strong, b { font-weight: 700; }
 mark { background: #ffeda4; color: inherit; }
 code, kbd { font: .87em ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
@@ -230,12 +245,38 @@ dialog::backdrop { background: #18231e59; }
   function paragraph(block) {
     const node = element('p', 'paragraph');
     node.dataset.paragraph = block.id;
+    node.id = 'block-' + block.id;
+    if (['table', 'algorithm', 'equation'].includes(block.kind)) node.classList.add(block.kind + '-block');
+    const headings = {};
+    if (block.kind === 'table') {
+      for (let i = 0; i < block.sentences.length; i++) {
+        const pair = block.sentences[i];
+        const row = sentence(pair);
+        for (const side of ['en', 'zh']) {
+          const cell = row.querySelector('.' + side);
+          const fields = pair[side].split(/\s+│\s+/);
+          if (i === 0) headings[side] = [];
+          cell.replaceChildren();
+          cell.style.setProperty('--columns', fields.length);
+          for (const [col, field] of fields.entries()) {
+            const value = element('span');
+            value.innerHTML = field;
+            if (i === 0) headings[side].push(value.textContent);
+            else if (headings[side][col]) value.dataset.column = headings[side][col];
+            cell.append(value);
+          }
+        }
+        node.append(row);
+      }
+      return node;
+    }
     for (const pair of block.sentences) node.append(sentence(pair));
     return node;
   }
   function figure(block) {
     const node = element('figure', 'figure');
     node.dataset.figure = block.id;
+    node.id = 'block-' + block.id;
     const images = element('div', 'pair figure-images');
     for (const side of ['en', 'zh']) {
       const frame = cell(side);
@@ -313,6 +354,13 @@ dialog::backdrop { background: #18231e59; }
     if (item.level > 1) link.dataset.nested = '';
     sectionLinks.set(section, link);
     tocLinks.append(link);
+  }
+  // 已收入本页的图、公式、参考文献等优先在文件内跳转。
+  for (const link of article.querySelectorAll('a[href]')) {
+    const target = data.local_refs?.[link.getAttribute('href')];
+    if (typeof target === 'string' && document.getElementById(target)) {
+      link.href = '#' + encodeURIComponent(target);
+    }
   }
   const compactLayout = matchMedia('(max-width: 900px)');
   const setTocMode = () => { tocDetails.open = !compactLayout.matches; };
