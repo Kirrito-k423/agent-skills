@@ -76,7 +76,7 @@ h1 { font: 540 clamp(32px, 4.1vw, 62px)/1.1 var(--serif); letter-spacing: -.035e
 .sentence.is-active .cell { background-color: var(--paired); }
 .sentence.is-active .en { box-shadow: inset 3px 0 var(--green); }
 .sentence:focus-visible { outline-offset: -2px; }
-.sentence, .figure { scroll-margin-top: 50px; }
+.sentence, .figure, .paragraph { scroll-margin-top: 50px; }
 .table-block { margin-block: .55rem; }
 .table-block .sentence { border-bottom: 1px solid var(--rule); font: 14px/1.45 var(--sans); }
 .table-block .sentence:first-child { color: var(--green); background: #f1f4ef; }
@@ -90,6 +90,12 @@ h1 { font: 540 clamp(32px, 4.1vw, 62px)/1.1 var(--serif); letter-spacing: -.035e
   .table-block .cell > span { display: block; }
   .table-block .cell > span + span { border-left: none; padding-left: 0; margin-top: .25em; }
   .table-block .cell > [data-column]::before { content: attr(data-column) " · "; color: var(--muted); font-size: .85em; }
+}
+@media (min-width: 701px) and (max-width: 1150px) {
+  .table-wide .sentence .cell { display: block; }
+  .table-wide .cell > span { display: block; }
+  .table-wide .cell > span + span { border-left: none; padding-left: 0; margin-top: .25em; }
+  .table-wide .cell > [data-column]::before { content: attr(data-column) " · "; color: var(--muted); font-size: .85em; }
 }
 strong, b { font-weight: 700; }
 mark { background: #ffeda4; color: inherit; }
@@ -255,14 +261,17 @@ dialog::backdrop { background: #18231e59; }
         for (const side of ['en', 'zh']) {
           const cell = row.querySelector('.' + side);
           const fields = pair[side].split(/\s+│\s+/);
-          if (i === 0) headings[side] = [];
+          if (i === 0) {
+            headings[side] = [];
+            if (fields.length >= 6) node.classList.add('table-wide');
+          }
           cell.replaceChildren();
           cell.style.setProperty('--columns', fields.length);
           for (const [col, field] of fields.entries()) {
             const value = element('span');
             value.innerHTML = field;
             if (i === 0) headings[side].push(value.textContent);
-            else if (headings[side][col]) value.dataset.column = headings[side][col];
+            else if (fields.length === headings[side].length && headings[side][col]) value.dataset.column = headings[side][col];
             cell.append(value);
           }
         }
