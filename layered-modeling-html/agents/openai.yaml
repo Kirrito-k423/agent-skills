@@ -1,0 +1,4 @@
+interface:
+  display_name: "分层抽象建模 HTML"
+  short_description: "通过抽象接口与需求优先原则，分层生成可校验的交互式性能建模离线 HTML。"
+  default_prompt: "使用 $layered-modeling-html 为当前训练或推理场景建立从抽象收益到具体参数拆解的分层交互式建模 HTML。"
