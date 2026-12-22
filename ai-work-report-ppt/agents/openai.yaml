@@ -1,0 +1,4 @@
+interface:
+  display_name: "AI 工作汇报 PPT"
+  short_description: "按员工向上级汇报方式将 AI 复杂任务过程、设计、决策、DFX 与时间线转为自注释华为风 PPT。"
+  default_prompt: "使用 $ai-work-report-ppt 将当前已完成的复杂 AI 任务整理成面向用户的华为风格自注释工作汇报 PPT。"
