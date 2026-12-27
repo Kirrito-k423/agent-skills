@@ -220,10 +220,14 @@ def render_source(
             png_bytes = pix.tobytes("png")
 
         pdf_bytes = tmp_pdf.read_bytes()
+        tmp_manifest = tmp_pdf.with_suffix(".manifest.json")
+        manifest_bytes = tmp_manifest.read_bytes() if tmp_manifest.is_file() else None
 
-    # 校验全部通过后原子替换目标 PDF 与 PNG
+    # 校验全部通过后原子替换目标 PDF、PNG 及可选 manifest
     atomic_replace_bytes(dst_pdf, pdf_bytes)
     atomic_replace_bytes(dst_png, png_bytes)
+    if manifest_bytes is not None:
+        atomic_replace_bytes(dst_pdf.with_suffix(".manifest.json"), manifest_bytes)
 
     result = {
         "source": str(src),

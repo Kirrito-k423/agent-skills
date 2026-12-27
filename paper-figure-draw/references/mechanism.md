@@ -36,5 +36,6 @@
 ## 3. SVG 渲染与自检规范
 
 1. HTML 页面必须精确声明物理尺寸：`@page { size: Wpt Hpt; margin: 0; }`（注意 CSS `pt` 即 PDF `bp`），`html, body { margin: 0; padding: 0; width: Wpt; height: Hpt; }`，`svg { display: block; width: Wpt; height: Hpt; }`，且 `viewBox="0 0 W H"` 与页面宽高 1:1 一致，禁用 `overflow: hidden` 掩盖裁边错误。
+   - **关键避坑**：在 `viewBox="0 0 W H"` 与 `width="Wpt"` 一一对应的 SVG 中，**SVG 内部文字的 `font-size` 必须写无单位数字或 `px`**（此时 `1 SVG px = 1 user unit = 1 PDF bp`）；严禁在 SVG CSS 中写 `font-size: 9pt`，否则 Chrome 会按 `96/72` 二次放大为 `12 bp` 导致文本撑破模块框！
 2. 所有箭头使用统一 SVG `<marker>`，连线优先采用正交折线（仅短距离多路分叉可用干净斜线），并避免任何斜线穿过文字。
 3. 生成时同步输出 `.manifest.json`，记录全部预期文字、黑圈编号（`role: "badge"`）与斜纹区域（`role: "hatch"`）的坐标框，供 `scripts/figcheck.py` 做零误报、零漏检校验。
