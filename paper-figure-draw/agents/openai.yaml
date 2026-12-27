@@ -1,0 +1,4 @@
+interface:
+  display_name: "顶会论文画图器"
+  short_description: "按顶会体系结构参考图与跨模型对抗流程绘制矢量机制图与数据图。"
+  default_prompt: "使用 $paper-figure-draw 为我的论文绘制体系结构流程图与实验数据图。"
