@@ -1,6 +1,6 @@
 ---
 name: sxfxrx-paper-polisher
-description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good paper》写作规范，并结合 MICRO 2023 论文 Victima（10.1145/3613424.3614276）的实战范例，审校、重构并润色技术与学术论文。适用于顶会论文（如 ISCA/MICRO/HPCA/ASPLOS/系统/体系结构/AI Infra）与中英文技术研究论文的摘要、引言、动机、机制与数学建模设计、洞察与结论分层、实验结果、相关工作、图表自解释检查及逐字挑刺（nitpicking）；用户要求按 SAFARI 规范润色论文、优化论文结构、精简公式与符号、清除黑话和脚本代号泄露、严守去问号与单向引用、防治审稿补丁膨胀、用五步法改写实验结果、成组改写相关工作或做投稿前实质性修订时使用。不用于技术博客去调试流水账（改用 article-readability-check）、操作规范/报错简化英语（改用 asd-ste100）或管理层汇报日报（改用 ascend-infra-report-polisher）。
+description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good paper》写作规范，并结合 MICRO 2023 论文 Victima（10.1145/3613424.3614276）的实战范例，审校、重构并润色技术与学术论文。适用于顶会论文（如 ISCA/MICRO/HPCA/ASPLOS/系统/体系结构/AI Infra）与中英文技术研究论文的摘要、引言、动机、机制与数学建模设计、洞察与结论分层、实验结果、相关工作、图表自解释检查、逐字挑刺（nitpicking）及带目录 PDF 排版交付；用户要求按 SAFARI 规范润色论文、优化论文结构、精简公式与符号、清除黑话和脚本代号泄露、严守去问号与单向引用、防治审稿补丁膨胀、用五步法改写实验结果、成组改写相关工作、编译带目录论文 PDF 或做投稿前实质性修订时使用。不用于技术博客去调试流水账（改用 article-readability-check）、操作规范/报错简化英语（改用 asd-ste100）或管理层汇报日报（改用 ascend-infra-report-polisher）。
 ---
 
 # SAFARI 风格论文润色器
@@ -110,7 +110,8 @@ description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good
 - 公式未就近释义或孤立单次符号（`math-symbol-definition`）；
 - 脚本代号、斜杠简称、裸下划线变量与连缀拗口名词（`jargon-and-code-leak`）；
 - 摘要长括号补丁与正文非局限节防御性补丁套话（`audit-patch-and-paren-bloat`）；
-- 列表编号重复/跳号、相邻重复词、图号连贯性与图注逐字同步（`figure-seq-and-captions`）、参考文献格式（`bib-format`）。
+- 列表编号重复/跳号、相邻重复词、图号连贯性与图注逐字同步（`figure-seq-and-captions`）、参考文献格式（`bib-format`）；
+- **PDF 交付目录硬门禁**：凡产出 PDF，必须运行 `scripts/check_pdf_toc.py` 校验 PDF 侧边栏书签大纲与内嵌可点击目录（详见下文「PDF 产出规范」），禁止交付无目录 PDF。
 
 **Check 2：零背景读者“黑话与冗余”盲审（Fresh-Eyes Gate）。** 切换为“一无所知的聪明读者”视角（条件允许时派发独立子代理），专读**摘要 + 全部图内文字与图注 + 核心建模章**，强制产出四张核对清单并逐项闭环：
 1. **黑话与代号清单**：不看代码或未学过该细分方向就看不懂的词、缩写或坐标标签；
@@ -118,9 +119,9 @@ description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good
 3. **算术与逻辑跳步清单**：缺少单位换算或中间加和步骤的反直觉数字/倍率变化；
 4. **可删支线与审计补丁清单**：与核心结论无关、仅因回应某条边角质疑而硬塞进正文的诊断点与防御性免责句——**确认无关即整段删除**。
 
-## 使用机械挑刺脚本
+## 使用机械挑刺脚本与 PDF 目录校验
 
-审校或定稿 `.tex`、`.md`、`.txt`、`.bib` 文稿时，优先运行自带脚本完成自动化机械初筛（仅依赖 Python 标准库）：
+审校或定稿 `.tex`、`.md`、`.txt`、`.bib` 文稿时，优先运行自带脚本完成自动化机械初筛（`paper_lint.py` 仅依赖 Python 标准库）：
 
 ```bash
 python3 scripts/paper_lint.py draft.md
@@ -130,6 +131,31 @@ python3 scripts/paper_lint.py --terms "PTW-CP:PTW Cost Estimator,L2 TLB:L2-TLB" 
 python3 scripts/paper_lint.py --bib refs.bib draft.tex
 python3 scripts/paper_lint.py --json draft.md
 python3 scripts/paper_lint.py --selftest
+```
+
+### PDF 产出规范：必须自带双层目录
+
+凡将论文编译或导出为 PDF 交付时，**产出的 PDF 必须自带完整可点击目录**，覆盖以下两层：
+
+1. **PDF 侧边栏书签大纲（PDF Bookmarks / Outline，硬性必选）**：所有章节（至少覆盖一级、二级标题及附录、参考文献）均须写入 PDF 大纲树，层级准确、页码单调递增，可在任意阅读器左侧目录栏一键跳转。
+   - **LaTeX 路径**：启用 `\usepackage[bookmarks=true,bookmarksnumbered=true]{hyperref}` 并至少编译两遍确保书签与页码收敛。
+   - **Markdown / HTML → PDF 路径**：使用规范 `<h2>`/`<h3>`/`<h4>` 标题层级，导出后用 `scripts/check_pdf_toc.py` 核验；若导出器未生成或压平了大纲，使用 `--inject-outline` 按原稿标题自动补注多级书签。
+2. **文档内嵌可点击目录（In-Document TOC，默认必选）**：面向中文深度研究报告、技术长文与单栏论文 PDF，必须在**摘要之后、正文第一章之前**生成紧凑清晰的内嵌目录（含层级缩进、章节标题、可点击内部跳转链接及**真实页码**；Chrome Headless 渲染时可采用两遍编译——首遍获取各章节实际页码、二遍回填页码后再出终版 PDF）。仅当目标会议/期刊双栏投稿模板明令禁止正文插入目录页时，方可省略内嵌目录页，但仍须强制保留第一层 PDF 侧边栏书签大纲。
+
+交付 PDF 前必须运行目录硬门禁校验：
+
+```bash
+# 校验 PDF 同时具备完整多级侧边栏书签大纲与内嵌可点击目录（与原稿标题对账）
+uv run --no-project --with pymupdf python3 scripts/check_pdf_toc.py paper.pdf --md paper.md
+
+# 若为双栏会议投稿版（模板禁止内嵌目录页），仅校验侧边栏书签大纲
+uv run --no-project --with pymupdf python3 scripts/check_pdf_toc.py paper.pdf --md paper.md --no-inline-toc
+
+# 若导出的 PDF 缺失侧边栏书签大纲，按 Markdown 标题层级自动匹配页码并原子注入
+uv run --no-project --with pymupdf python3 scripts/check_pdf_toc.py paper.pdf --md paper.md --inject-outline
+
+# 运行脚本内置自测
+uv run --no-project --with pymupdf python3 scripts/check_pdf_toc.py --selftest
 ```
 
 理解脚本职责边界：
