@@ -1,6 +1,6 @@
 ---
 name: sxfxrx-paper-polisher
-description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good paper》写作规范，并结合 MICRO 2023 论文 Victima（10.1145/3613424.3614276）的实战范例，审校、重构并润色技术与学术论文。适用于顶会论文（如 ISCA/MICRO/HPCA/ASPLOS/系统/体系结构/AI Infra）与中英文技术研究论文的摘要、引言、动机、机制与数学建模设计、洞察与结论分层、多维决策的“总体结论+边界条件+附录对照”收束、实验结果、相关工作、图表自解释检查、逐字挑刺（nitpicking）及带双层目录 PDF 排版交付；用户要求按 SAFARI 规范润色论文、优化论文结构、平衡结论简洁与考虑全面、精简公式与符号、清除黑话和脚本代号泄露、严守去问号与单向引用、防治审稿补丁膨胀、用五步法改写实验结果、成组改写相关工作、编译带目录论文 PDF 或做投稿前实质性修订时使用。不用于技术博客去调试流水账（改用 article-readability-check）、操作规范/报错简化英语（改用 asd-ste100）或管理层汇报日报（改用 ascend-infra-report-polisher）。
+description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good paper》写作规范，并结合 MICRO 2023 论文 Victima（10.1145/3613424.3614276）的实战范例，审校、重构并润色技术与学术论文。适用于顶会论文（如 ISCA/MICRO/HPCA/ASPLOS/系统/体系结构/AI Infra）与中英文技术研究论文的摘要、引言、动机、机制与数学建模设计、洞察与结论分层、多维决策的“总体结论+边界条件+附录对照”收束、实验结果、相关工作、图表自解释检查、逐字挑刺（nitpicking）、中文论文交付前联动 chinese-wording-polish 清除 AI 浓缩腔及带双层目录 PDF 排版交付；用户要求按 SAFARI 规范润色论文、优化论文结构、平衡结论简洁与考虑全面、精简公式与符号、清除黑话和脚本代号泄露、严守去问号与单向引用、防治审稿补丁膨胀、用五步法改写实验结果、成组改写相关工作、编译带目录论文 PDF 或做投稿前实质性修订时使用。不用于技术博客去调试流水账（改用 article-readability-check）、操作规范/报错简化英语（改用 asd-ste100）或管理层汇报日报（改用 ascend-infra-report-polisher）。
 ---
 
 # SAFARI 风格论文润色器
@@ -100,12 +100,12 @@ description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good
 
 1. **公式符号“先定义、就近释义、防看反”**：每个公式符号首次出现（及跨段用于新核心方程时）须紧邻给出中文含义与单位；删去全篇仅用一次的孤立符号；严禁易视觉看反的数值换算式（如 `$C_{\text{GB}}=1000\,C_{\text{TB}}$` 改写为“单位 GB，按十进制 $1\text{ TB}=1000\text{ GB}$ 换算”）。
 2. **陈述式学术语体与单向引用**：章节标题与设计/结果/结论正文一律禁用问号与设问句；设计/建模章严禁前向引用或剧透后文实验结果、洞察编号或采购结论（保留章首 1 句路线图与附录证明指针）。
-3. **多字名词朗读测试（Read-Aloud Gate）**：连续堆砌 ≥6–7 字且含“率/比/量/度”的拗口名词（如“免重算算量保留率”“索引器密度斜率比”）必须改写为 ≤5 字顺口短名（如“省算保留率”“长程算量占比”），并在首现给出直白定义。
+3. **多字名词朗读测试与防生造浓缩词（Read-Aloud Gate）**：连续堆砌 ≥6–7 字且含“率/比/量/度”的拗口名词（如“免重算算量保留率”“索引器密度斜率比”）必须拆回自然短语或顺口短名（如“收益保留比例”“长程算量占比”），并在首现给出直白定义；同时严禁反向矫枉过正，把正常工程词压成两字/四字生造黑话（如 `盘宽`、`步时`、`写穿`、`总费`、`减容`、`控量`、`省算保留率`）。
 4. **反代码代号泄露与摘要剪枝**：禁止脚本标签、裸下划线变量（如 `eta_slope`、`m_io` 未入公式）和斜杠缩写（如 `5 层/级`）进入正文；摘要不堆长括号补充，次要边界与特例统一下沉正文。
 
-### 第五层：两道固化终检关卡（Check 1 机械门禁 + Check 2 零背景盲审）
+### 第五层：三道固化终检关卡（Check 1 机械门禁 + Check 2 零背景盲审 + Check 3 中文用词自查）
 
-润色完成后，不得仅凭作者本人顺读草草收尾，必须依次通过两道固化检查：
+润色完成后，不得仅凭作者本人顺读草草收尾，必须依次通过以下固化检查：
 
 **Check 1：机械挑刺门禁（先机器后人工）。** 运行升级版 `scripts/paper_lint.py`（有图件目录时加 `--captions-dir`），清零可程序检出的硬伤：
 - 标题与非引言正文问号（`academic-question-mark`）、设计/建模章前向剧透（`design-forward-ref`）；
@@ -122,6 +122,11 @@ description: 按 ETH Zürich SAFARI 组（Onur Mutlu）《Writing Resources/good
 4. **可删支线与审计补丁清单**：与核心结论无关、仅因回应某条边角质疑而硬塞进正文的诊断点与防御性免责句——**确认无关即整段删除**；
 5. **结论分层与元写作脚手架泄露清单**：核查新增建模维度在摘要、结论章与决策图中是否既未沦为旧括号补丁、又未膨胀为笛卡尔积式分类罗列（须按“总体结论 + 关键边界条件 + 附录对照表”组织），**同时拦截“采用三层结构”“主航道”“换档开关”“细表沉附录”“为兼顾全面与简洁”等把写作方法论自我说明写进正文的脚手架残留**。
 
+**Check 3（中文论文必选）：联动 `$chinese-wording-polish`（克制正式档）用词自查。** 中文技术/学术论文在通过 Check 1 与 Check 2 后、编译终版 PDF 前，必须联动执行 `$chinese-wording-polish`（克制正式档，英文论文跳过本步）：
+1. **运行初筛并按八大规则语义润色**：若本机已安装 `$chinese-wording-polish`，先读取其 `SKILL.md` 并运行自带 `scripts/wording_lint.py` 定位高频问题，再结合上下文清除 AI 自造浓缩词（如 `盘宽`、`步时`、`单步步时`、`总费`、`写穿`、`减容`、`控量`、`估写`）、英文硬直译与生僻隐喻（如 `崖壁`、`朴素`、`下沉`、`缩放模型`、内存容量语境下的 `溢出`）、半文言单字压缩（`据此`、`须配`、`压至`、`提至`、`无须`）、多重斜杠复合单位（如 `GB/s/机`、`GB/s/卡`）、超长定语火车与冗余中英括号翻译（面向技术读者直接写 `SSD`、`KV Cache`、`MFU`）。
+2. **严守克制正式档与事实零漂移**：不引入聊天口语或网络热词，不改动任何已核验数值、对比基线、前提条件、公式定义与表格结构；涉及图注改词时同步更新对应 `final.caption.txt`。
+3. **双门禁复检后再出终版 PDF**：用词润色落盘后，必须**同时复跑 `wording_lint.py` 与 `scripts/paper_lint.py`**，确认 `wording_lint.py` 高优先级问题归零且 `paper_lint.py` 维持零严重、零提示、零非长句告警，再执行最终 PDF 编译与 `scripts/check_pdf_toc.py` 目录校验。
+
 ## 使用机械挑刺脚本与 PDF 目录校验
 
 审校或定稿 `.tex`、`.md`、`.txt`、`.bib` 文稿时，优先运行自带脚本完成自动化机械初筛（`paper_lint.py` 仅依赖 Python 标准库）：
@@ -134,6 +139,8 @@ python3 scripts/paper_lint.py --terms "PTW-CP:PTW Cost Estimator,L2 TLB:L2-TLB" 
 python3 scripts/paper_lint.py --bib refs.bib draft.tex
 python3 scripts/paper_lint.py --json draft.md
 python3 scripts/paper_lint.py --selftest
+# 中文论文 Check 3 联动（调用同仓库 chinese-wording-polish 初筛脚本，克制正式档）
+python3 ../chinese-wording-polish/scripts/wording_lint.py draft.md
 ```
 
 ### PDF 产出规范：必须自带双层目录
