@@ -36,6 +36,12 @@ ALL_RULES = (
     "duplicate-word",
     "term-consistency",
     "bib-format",
+    "academic-question-mark",
+    "design-forward-ref",
+    "math-symbol-definition",
+    "jargon-and-code-leak",
+    "audit-patch-and-paren-bloat",
+    "figure-seq-and-captions",
 )
 
 EN_LAUNDRY_RE = re.compile(
@@ -126,6 +132,69 @@ KNOWN_CAMEL_TOKENS = {
 
 WEIRD_CAP_RE = re.compile(r"\b([A-Za-z]*[a-z]{2,}[A-Z][a-z]{2,}[A-Za-z]*)\b")
 YEAR_RE = re.compile(r"\b(?:19|20)\d{2}\b")
+
+ZH_NUM_MAP = {"一": 1, "二": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9}
+MD_HEADING_RE = re.compile(r"^(#{1,6})\s+(.*)$")
+TEX_SECTION_RE = re.compile(r"\\(section|subsection|subsubsection)\*?\{([^{}]+)\}")
+URL_RE = re.compile(r"https?://\S+")
+MD_LINK_RE = re.compile(r"\[([^\]]+)\]\([^)]+\)")
+
+# 学术设计与建模章识别（排除评测/洞察/结论/相关工作等后文章节）
+DESIGN_SECTION_KW_RE = re.compile(
+    r"(?:框架|建模|数学模型|系统模型|机制|设计|Design|Mechanism|Framework|Architecture|Overview)",
+    re.IGNORECASE,
+)
+NON_DESIGN_SECTION_KW_RE = re.compile(
+    r"(?:结论|洞察|评测|实验|结果|敏感性|相关工作|结语|附录|参考文献|Evaluation|Results?|Insights?|Conclusions?|Related|Appendix|References)",
+    re.IGNORECASE,
+)
+OPEN_QUESTION_SECTION_KW_RE = re.compile(
+    r"(?:开放讨论|讨论区|Open\s+Questions?|FAQ)",
+    re.IGNORECASE,
+)
+LIMITATION_SECTION_KW_RE = re.compile(
+    r"(?:局限|讨论|边界|方法|附录|Limitations?|Discussion|Methodology|Threats|Appendix)",
+    re.IGNORECASE,
+)
+APPENDIX_OR_REF_KW_RE = re.compile(r"(?:附录|参考文献|Appendix|References)", re.IGNORECASE)
+ABSTRACT_KW_RE = re.compile(r"(?:^摘要$|Abstract)", re.IGNORECASE)
+ROADMAP_LINE_KW_RE = re.compile(
+    r"(?:路线图|以下先介绍|随后依序|本节介绍|本章结构|文章结构|We\s+describe\s+in\s+detail|Roadmap)",
+    re.IGNORECASE,
+)
+
+# 代码泄露、斜杠黑话与拗口长名词
+BARE_SNAKE_CODE_RE = re.compile(r"(?<![A-Za-z0-9_./\\])([a-z]{1,10}_[a-z0-9_]{2,16})(?![A-Za-z0-9_./])")
+SCRIPT_CONFIG_CODE_RE = re.compile(r"(?<![A-Za-z0-9_])(?:[A-Z]{1,3}\d+:\d+|DSA\d+|DS\d+/\d+)(?![A-Za-z0-9_])")
+SLASH_JARGON_RE = re.compile(r"(?:\d+\s*层/级|浅流水级|深流水级)")
+CLUNKY_ZH_NOUN_RE = re.compile(
+    r"([^\s，。；：、（）()【】《》“”‘’\"'的与和及或为是在按对由被将把中下上下内外前后则但且使令取达至有无不非更最各每该其并以从于比占超低高均总净给出展示列表呈说采含获得带]{5,}(?:保留率|斜率比|算存比|折算率|放大比))"
+)
+
+# 防御性审计补丁套话
+AUDIT_PATCH_RE = re.compile(
+    r"(?:精确因果)?尚待[^，。；）)]{0,12}(?:消融|验证|实测)|非独立[^，。；）)]{0,8}检验|留待[^，。；）)]{0,12}(?:验证|实测)|模拟器校准参考而非|仅供参考"
+)
+
+# 数学公式下标自定义符号提取
+MATH_INLINE_OR_DISPLAY_RE = re.compile(r"\$\$([\s\S]+?)\$\$|(?<!\\)\$([^$\n]+?)(?<!\\)\$")
+MATH_SUBSCRIPT_SYM_RE = re.compile(
+    r"(?<![A-Za-z\\])(\\[a-zA-Z]+|[A-Za-z])_(?:\{((?:[^{}\n]|\{[^{}\n]*\}){1,32})\}|([A-Za-z]{2,12}))"
+)
+MATH_IGNORED_BASES = {
+    r"\sum", r"\prod", r"\min", r"\max", r"\lim", r"\arg", r"\log", r"\exp", r"\inf", r"\sup",
+    r"\text", r"\mathrm", r"\mathbb", r"\mathcal", r"\frac", r"\sqrt", r"\left", r"\right",
+    r"\le", r"\ge", r"\in", r"\to", r"\cdot", r"\times", r"\approx", r"\triangleq",
+}
+MATH_DEF_CUE_RE = re.compile(
+    r"(?:为|表示|记作|记为|称为|定义为|其中|指|即|单位|上限|下限|比例|系数|容量|带宽|耗时|租金|单价|阈值|门槛|比值|占比|底座|体积|算存比|容宽比|压力比|折算|重叠|写入|"
+    r"\b(?:is|are|denotes?|represents?|where|defined\s+as|stands?\s+for|ratio|budget|capacity|bandwidth|cost|threshold|limit|rate|factor)\b)",
+    re.IGNORECASE,
+)
+MATH_ALIAS_CUE_RE = re.compile(r"(?:附录记|图表记|即第|等价于|记作|记为|称为|定义为|写作)")
+MD_FIG_CAP_RE = re.compile(r"^>\s*\*\*图\s*(\d+)（([^）]+)）\*\*(.*)$")
+MD_FIG_REF_RE = re.compile(r"图\s*(\d+)")
+PAREN_PAIR_RE = re.compile(r"（([^（）]+)）|\(([^()]+)\)")
 
 
 @dataclass
@@ -343,6 +412,634 @@ def check_roman_sequences(
     return findings
 
 
+def _extract_section_number(title: str) -> int | None:
+    m_zh = re.match(r"^\s*([一二三四五六七八九])\s*[、.．]", title)
+    if m_zh:
+        return ZH_NUM_MAP.get(m_zh.group(1))
+    m_ar = re.match(r"^\s*(\d+)(?:\.\d+)?\s*[、.．\s]", title)
+    if m_ar:
+        return int(m_ar.group(1))
+    return None
+
+
+def _strip_urls_links_code(line: str) -> str:
+    s = re.sub(r"`[^`]+`", " ", line)
+    s = MD_LINK_RE.sub(r"\1", s)
+    s = URL_RE.sub(" ", s)
+    return s
+
+
+def _normalize_math_sym(base: str, sub_raw: str) -> str | None:
+    if base in MATH_IGNORED_BASES:
+        return None
+    sub = re.sub(r"\\(?:text|mathrm|mathbf|mathit|mathcal)\{([^{}]+)\}", r"\1", sub_raw)
+    sub = re.sub(r"[{}\\\s]", "", sub)
+    # 只检查具描述性的自定义下标（长度 >= 2 且非纯数字或常见单字符索引表达式如 i+1）
+    if len(sub) < 2:
+        return None
+    if re.fullmatch(r"[0-9]+|[a-z][+-][0-9]|[0-9][+-][a-z]", sub):
+        return None
+    clean_base = base.lstrip("\\")
+    return f"{clean_base}_{sub}"
+
+
+def check_academic_question_marks(file_label: str, raw_lines: Sequence[str], is_tex: bool) -> list[Finding]:
+    """检查章节标题与非引言学术正文中的问号/设问句。"""
+    findings: list[Finding] = []
+    in_fence = False
+    section_mode = "intro"  # intro / open / strict
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if not is_tex and re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if is_tex and stripped.startswith("%"):
+            continue
+
+        heading_title: str | None = None
+        heading_level = 0
+        if not is_tex:
+            hm = MD_HEADING_RE.match(stripped)
+            if hm:
+                heading_level = len(hm.group(1))
+                heading_title = hm.group(2)
+        else:
+            tm = TEX_SECTION_RE.search(stripped)
+            if tm:
+                heading_level = {"section": 2, "subsection": 3, "subsubsection": 4}[tm.group(1)]
+                heading_title = tm.group(2)
+
+        if heading_title is not None:
+            if heading_level <= 2:
+                if OPEN_QUESTION_SECTION_KW_RE.search(heading_title):
+                    section_mode = "open"
+                elif re.search(r"(?:引言|Introduction|背景|Background|动机|Motivation|开放讨论)", heading_title, re.IGNORECASE):
+                    section_mode = "intro"
+                else:
+                    section_mode = "strict"
+            if section_mode != "open" and ("?" in heading_title or "？" in heading_title):
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=idx,
+                        rule="academic-question-mark",
+                        severity="error",
+                        message="章节标题出现问号（正式学术论文应使用陈述式标题）",
+                        snippet=stripped[:90],
+                    )
+                )
+            continue
+
+        if section_mode == "strict":
+            clean = _strip_urls_links_code(raw)
+            clean = MATH_INLINE_OR_DISPLAY_RE.sub(" ", clean)
+            q_match = re.search(r"[?？]", clean)
+            if q_match:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=idx,
+                        rule="academic-question-mark",
+                        severity="warn",
+                        message="正文出现问号/设问句（设计、实验与结论章建议改为陈述式学术表达）",
+                        snippet=clip_snippet(clean, q_match.start(), q_match.end()),
+                    )
+                )
+    return findings
+
+
+def check_design_forward_refs(file_label: str, raw_lines: Sequence[str], is_tex: bool) -> list[Finding]:
+    """检查设计/建模章节内是否前向引用或剧透后文实验结果、洞察与结论。"""
+    findings: list[Finding] = []
+    in_fence = False
+    in_design = False
+    design_sec_num: int | None = None
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if not is_tex and re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        top_title: str | None = None
+        if not is_tex:
+            hm = MD_HEADING_RE.match(stripped)
+            if hm and len(hm.group(1)) == 2:
+                top_title = hm.group(2)
+        else:
+            tm = TEX_SECTION_RE.search(stripped)
+            if tm and tm.group(1) == "section":
+                top_title = tm.group(2)
+
+        if top_title is not None:
+            if DESIGN_SECTION_KW_RE.search(top_title) and not NON_DESIGN_SECTION_KW_RE.search(top_title):
+                in_design = True
+                design_sec_num = _extract_section_number(top_title)
+            else:
+                in_design = False
+                design_sec_num = None
+            continue
+
+        if not in_design or not stripped:
+            continue
+        if ROADMAP_LINE_KW_RE.search(stripped):
+            continue
+
+        clean = _strip_urls_links_code(stripped)
+        # 1. 前向章节引用（排除附录指针）
+        if design_sec_num is not None:
+            for m in re.finditer(r"(?:第\s*(\d+)\s*[章\.节]|§\s*(\d+)|Section\s+(\d+))", clean, re.IGNORECASE):
+                target_n = int(next(g for g in m.groups() if g is not None))
+                if target_n > design_sec_num:
+                    findings.append(
+                        Finding(
+                            file=file_label,
+                            line=idx,
+                            rule="design-forward-ref",
+                            severity="warn",
+                            message=(
+                                f"设计/建模章（第 {design_sec_num} 章）前向引用后续章节 “{m.group(0)}”"
+                                "（机制设计章应严守单向后向引用，不剧透后文结果）"
+                            ),
+                            snippet=clip_snippet(clean, m.start(), m.end()),
+                        )
+                    )
+        # 2. 前向剧透洞察/结论编号
+        for m in re.finditer(r"(?:洞察[一二三四五六七八九\d]+|结论[一二三四\d]+)", clean):
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=idx,
+                    rule="design-forward-ref",
+                    severity="warn",
+                    message=(
+                        f"设计/建模章前向剧透后文 “{m.group(0)}”"
+                        "（建议将机制原理与后续实验洞察/结论解耦）"
+                    ),
+                    snippet=clip_snippet(clean, m.start(), m.end()),
+                )
+            )
+    return findings
+
+
+def check_math_symbol_definitions(file_label: str, raw_lines: Sequence[str], is_tex: bool) -> list[Finding]:
+    """解析数学公式中的自定义下标符号，核查首现是否就近释义及是否存在单次孤立符号。"""
+    findings: list[Finding] = []
+    in_fence = False
+    in_appendix = False
+    # 收集正文（非附录/非参考文献）所有自定义英文/字母下标符号出现记录
+    occ_map: dict[str, list[tuple[int, str, str, bool, int, int, bool]]] = defaultdict(list)
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if not is_tex and re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if is_tex and stripped.startswith("%"):
+            continue
+        if not is_tex:
+            hm = MD_HEADING_RE.match(stripped)
+            if hm and len(hm.group(1)) <= 2 and APPENDIX_OR_REF_KW_RE.search(hm.group(2)):
+                in_appendix = True
+                continue
+        else:
+            if r"\appendix" in stripped:
+                in_appendix = True
+                continue
+        if in_appendix:
+            continue
+
+        is_table_row = stripped.startswith("|") and stripped.endswith("|")
+        line_no_code = re.sub(r"`[^`]+`", " ", raw)
+        for mm in MATH_INLINE_OR_DISPLAY_RE.finditer(line_no_code):
+            expr = mm.group(1) if mm.group(1) is not None else mm.group(2)
+            for sm in MATH_SUBSCRIPT_SYM_RE.finditer(expr):
+                base = sm.group(1)
+                sub = sm.group(2) if sm.group(2) is not None else sm.group(3)
+                sym = _normalize_math_sym(base, sub)
+                if sym is None:
+                    continue
+                # 纯中文下标（如 M_在途、C_整机峰值）自带中文释义，无需按外文符号告警
+                if re.search(r"[\u4e00-\u9fff]", sym):
+                    continue
+                # 判断是否为公式左侧被定义输出量（如 P_max = ...）
+                before_in_expr = expr[: sm.start()].strip()
+                after_in_expr = expr[sm.end() :].lstrip()
+                is_lhs_output = (before_in_expr == "") and bool(
+                    re.match(r"^(?:\\text\{[^{}]*\})?\s*(?:=|\\triangleq)", after_in_expr)
+                )
+                occ_map[sym].append(
+                    (idx, sm.group(0), line_no_code, is_table_row, mm.start(), mm.end(), is_lhs_output)
+                )
+
+    for sym, occs in occ_map.items():
+        first_line, first_raw, line_txt, is_table, m_start, m_end, is_lhs_output = occs[0]
+        # 1. 孤立单次符号检查（排除表格行、显式别名与等式左侧输出量）
+        if len(occs) == 1 and not is_table and not is_lhs_output:
+            window_ctx = line_txt[max(0, m_start - 30) : min(len(line_txt), m_end + 30)]
+            if not MATH_ALIAS_CUE_RE.search(window_ctx):
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=first_line,
+                        rule="math-symbol-definition",
+                        severity="info",
+                        message=(
+                            f"公式符号 “{sym}”（{first_raw}）在正文仅出现一次，"
+                            "请核对是否冗余或存在易看反的单位换算写法"
+                        ),
+                        snippet=clip_snippet(line_txt, m_start, m_end),
+                    )
+                )
+
+        # 2. 首现未就近释义检查（跳过符号表行与显式别名标注）
+        if is_table:
+            continue
+        # 若首现位于独立公式块 $$...$$，检查上一行与下一行是否定义该符号
+        is_display = line_txt.strip().startswith("$$")
+        if is_display:
+            prev_txt = raw_lines[first_line - 2] if first_line >= 2 else ""
+            next_txt = raw_lines[first_line] if first_line < len(raw_lines) else ""
+            # 寻找紧邻非空前后行
+            p_i = first_line - 2
+            while p_i >= 0 and not raw_lines[p_i].strip():
+                p_i -= 1
+            n_i = first_line
+            while n_i < len(raw_lines) and not raw_lines[n_i].strip():
+                n_i += 1
+            near = (raw_lines[p_i] if p_i >= 0 else "") + " " + (raw_lines[n_i] if n_i < len(raw_lines) else "")
+            if not MATH_DEF_CUE_RE.search(near):
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=first_line,
+                        rule="math-symbol-definition",
+                        severity="warn",
+                        message=f"公式符号 “{sym}” 首次出现在独立公式中，前后紧邻句未见释义",
+                        snippet=clip_snippet(line_txt, m_start, m_end),
+                    )
+                )
+        else:
+            # 抽取首现所在的最小标点/括号分句，检测是否纯公式堆砌而无中文/英文释义
+            left_bound = max(
+                line_txt.rfind(sep, 0, m_start)
+                for sep in ("。", "；", "，", "（", "(", ";", ".")
+            )
+            right_cands = [
+                line_txt.find(sep, m_end)
+                for sep in ("。", "；", "，", "）", ")", ";", ".")
+            ]
+            right_valid = [pos for pos in right_cands if pos != -1]
+            right_bound = min(right_valid) if right_valid else len(line_txt)
+            clause = line_txt[left_bound + 1 : right_bound]
+            clause_no_math = MATH_INLINE_OR_DISPLAY_RE.sub("", clause).strip()
+            # 情况 A：被埋在纯公式括号内（如（$u = \min(1, r_{\text{cap}})$）），分句里几乎无自然语言释义
+            if len(re.findall(r"[\u4e00-\u9fff]|[A-Za-z]{2,}", clause_no_math)) < 2:
+                # 若外层句子紧邻后面紧跟“其中/为...”定义该符号则放行
+                after_30 = line_txt[m_end : min(len(line_txt), m_end + 36)]
+                if not MATH_DEF_CUE_RE.search(after_30):
+                    findings.append(
+                        Finding(
+                            file=file_label,
+                            line=first_line,
+                            rule="math-symbol-definition",
+                            severity="warn",
+                            message=f"公式符号 “{sym}” 首现时嵌套在纯公式分句中且缺少就近中文/英文释义",
+                            snippet=clip_snippet(line_txt, m_start, m_end),
+                        )
+                    )
+            else:
+                local_ctx = line_txt[max(0, m_start - 40) : min(len(line_txt), m_end + 40)]
+                if not MATH_DEF_CUE_RE.search(local_ctx):
+                    findings.append(
+                        Finding(
+                            file=file_label,
+                            line=first_line,
+                            rule="math-symbol-definition",
+                            severity="warn",
+                            message=f"公式符号 “{sym}” 首现前后缺少明确释义或物理单位说明",
+                            snippet=clip_snippet(line_txt, m_start, m_end),
+                        )
+                    )
+    return findings
+
+
+def check_jargon_and_code_leak(file_label: str, raw_lines: Sequence[str], is_tex: bool) -> list[Finding]:
+    """检测脚本配置代号、斜杠压缩词、裸下划线变量与连缀拗口长名词。"""
+    findings: list[Finding] = []
+    in_fence = False
+    in_appendix = False
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if not is_tex and re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+        if is_tex and stripped.startswith("%"):
+            continue
+        if not is_tex:
+            hm = MD_HEADING_RE.match(stripped)
+            if hm and len(hm.group(1)) <= 2 and APPENDIX_OR_REF_KW_RE.search(hm.group(2)):
+                in_appendix = True
+                continue
+        if in_appendix:
+            continue
+        # 跳过纯图片链接行（路径含下划线）
+        if re.match(r"^!\[[^\]]*\]\([^)]+\)\s*$", stripped):
+            continue
+
+        clean = _strip_urls_links_code(raw)
+        clean_no_math = MATH_INLINE_OR_DISPLAY_RE.sub(" ", clean)
+        is_caption = stripped.startswith(">") and "**图" in stripped
+
+        # 1. 脚本配置代号（如 M16:1、DSA32、DS1/5）
+        for m in SCRIPT_CONFIG_CODE_RE.finditer(clean_no_math):
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=idx,
+                    rule="jargon-and-code-leak",
+                    severity="warn",
+                    message=(
+                        f"疑似脚本/实验内部配置代号 “{m.group(0)}” 泄露至正文或图注"
+                        "（Tip 10：请转译为外行能读懂的机制短语）"
+                    ),
+                    snippet=clip_snippet(clean_no_math, m.start(), m.end()),
+                )
+            )
+
+        # 2. 斜杠压缩黑话（如 5 层/级、浅流水级）
+        for m in SLASH_JARGON_RE.finditer(clean_no_math):
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=idx,
+                    rule="jargon-and-code-leak",
+                    severity="warn",
+                    message=(
+                        f"发现晦涩压缩表达 “{m.group(0)}”"
+                        "（Tip 10：建议展开为具体结构描述，如“每级分到 5 层”）"
+                    ),
+                    snippet=clip_snippet(clean_no_math, m.start(), m.end()),
+                )
+            )
+
+        # 3. 裸下划线变量（非图注中呼应图内 ASCII 符号的情形，正文里禁止裸下划线变量）
+        if not is_caption:
+            for m in BARE_SNAKE_CODE_RE.finditer(clean_no_math):
+                token = m.group(1)
+                if token in {"torch_npu", "triton_ascend"}:
+                    continue
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=idx,
+                        rule="jargon-and-code-leak",
+                        severity="warn",
+                        message=(
+                            f"正文出现未入公式块的裸下划线变量 “{token}”"
+                            "（Tip 10：请改为中文术语或规范数学公式）"
+                        ),
+                        snippet=clip_snippet(clean_no_math, m.start(), m.end()),
+                    )
+                )
+
+        # 4. 连缀拗口长名词（朗读测试）
+        for m in CLUNKY_ZH_NOUN_RE.finditer(clean_no_math):
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=idx,
+                    rule="jargon-and-code-leak",
+                    severity="warn",
+                    message=(
+                        f"疑似多字堆砌拗口名词 “{m.group(1)}”"
+                        "（Tip 10 朗读测试：建议简化为 ≤5 字顺口术语并在首现给定义）"
+                    ),
+                    snippet=clip_snippet(clean_no_math, m.start(), m.end()),
+                )
+            )
+    return findings
+
+
+def check_audit_patch_and_paren_bloat(file_label: str, raw_lines: Sequence[str], is_tex: bool) -> list[Finding]:
+    """检测摘要过长括号补丁与正文非局限节中的防御性审计补丁套话。"""
+    findings: list[Finding] = []
+    in_fence = False
+    in_abstract = False
+    in_limitation = False
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if not is_tex and re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        if not is_tex:
+            hm = MD_HEADING_RE.match(stripped)
+            if hm:
+                title = hm.group(2).strip()
+                if len(hm.group(1)) <= 2:
+                    in_abstract = bool(ABSTRACT_KW_RE.search(title))
+                    in_limitation = bool(LIMITATION_SECTION_KW_RE.search(title))
+                elif LIMITATION_SECTION_KW_RE.search(title):
+                    in_limitation = True
+                continue
+        else:
+            if r"\begin{abstract}" in stripped:
+                in_abstract = True
+                continue
+            if r"\end{abstract}" in stripped:
+                in_abstract = False
+                continue
+            tm = TEX_SECTION_RE.search(stripped)
+            if tm:
+                in_limitation = bool(LIMITATION_SECTION_KW_RE.search(tm.group(2)))
+                continue
+
+        clean = _strip_urls_links_code(raw)
+
+        # 1. 摘要过长括号补丁检测
+        if in_abstract:
+            for pm in PAREN_PAIR_RE.finditer(clean):
+                inner = pm.group(1) if pm.group(1) is not None else pm.group(2)
+                zh_len = len(re.findall(r"[\u4e00-\u9fff]", inner))
+                en_len = len(re.findall(r"[A-Za-z]+", inner))
+                if zh_len > 22 or en_len > 18:
+                    findings.append(
+                        Finding(
+                            file=file_label,
+                            line=idx,
+                            rule="audit-patch-and-paren-bloat",
+                            severity="warn",
+                            message=(
+                                f"摘要中出现过长括号补充（{zh_len} 汉字 / {en_len} 英文词），"
+                                "建议将次要条件或边缘例外下沉正文"
+                            ),
+                            snippet=clip_snippet(clean, pm.start(), pm.end()),
+                        )
+                    )
+
+        # 2. 非局限节中的防御性审计补丁套话
+        if not in_limitation:
+            for am in AUDIT_PATCH_RE.finditer(clean):
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=idx,
+                        rule="audit-patch-and-paren-bloat",
+                        severity="warn",
+                        message=(
+                            f"非局限章节出现防御性审计补丁套话 “{am.group(0)}”"
+                            "（请核查对应支线是否支撑主结论；若无关建议直接删去而非层层打补丁）"
+                        ),
+                        snippet=clip_snippet(clean, am.start(), am.end()),
+                    )
+                )
+    return findings
+
+
+def check_figure_seq_and_captions(
+    file_label: str,
+    raw_lines: Sequence[str],
+    captions_dir: Path | None,
+    is_tex: bool,
+) -> list[Finding]:
+    """校验 Markdown 文稿图号连贯性、死引用，以及与图件目录 final.caption.txt 的逐字同步。"""
+    findings: list[Finding] = []
+    if is_tex:
+        return findings
+
+    in_fence = False
+    declared: dict[int, tuple[int, str]] = {}
+    ref_occs: list[tuple[int, int, str]] = []
+
+    for idx, raw in enumerate(raw_lines, start=1):
+        stripped = raw.strip()
+        if re.match(r"^(?:```+|~~~+)", stripped):
+            in_fence = not in_fence
+            continue
+        if in_fence:
+            continue
+
+        cm = MD_FIG_CAP_RE.match(stripped)
+        if cm:
+            num = int(cm.group(1))
+            full_cap = f"图 {num}（{cm.group(2)}）{cm.group(3)}".strip()
+            if num in declared:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=idx,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图注编号重复：图 {num}（首次出现在第 {declared[num][0]} 行）",
+                        snippet=full_cap[:80],
+                    )
+                )
+            else:
+                declared[num] = (idx, full_cap)
+            continue
+
+        clean = _strip_urls_links_code(raw)
+        for rm in MD_FIG_REF_RE.finditer(clean):
+            ref_occs.append((idx, int(rm.group(1)), clip_snippet(clean, rm.start(), rm.end())))
+
+    if declared:
+        max_n = max(declared.keys())
+        expected = set(range(1, max_n + 1))
+        missing_nums = sorted(expected - set(declared.keys()))
+        if missing_nums:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=1,
+                    rule="figure-seq-and-captions",
+                    severity="error",
+                    message=f"全篇图号存在跳号，缺失：{', '.join(f'图 {n}' for n in missing_nums)}",
+                    snippet="",
+                )
+            )
+        for line_no, ref_num, snip in ref_occs:
+            if ref_num not in declared:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=line_no,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"正文引用了不存在的图号：图 {ref_num}（文稿已定义图 1–图 {max_n}）",
+                        snippet=snip,
+                    )
+                )
+
+    if captions_dir is not None:
+        if not captions_dir.is_dir():
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=1,
+                    rule="figure-seq-and-captions",
+                    severity="error",
+                    message=f"指定的 --captions-dir 目录不存在：{captions_dir}",
+                    snippet="",
+                )
+            )
+            return findings
+        cap_files = sorted(captions_dir.glob("*/final.caption.txt"))
+        if not cap_files:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=1,
+                    rule="figure-seq-and-captions",
+                    severity="warn",
+                    message=f"在 {captions_dir} 下未找到任何 */final.caption.txt",
+                    snippet="",
+                )
+            )
+        for cf in cap_files:
+            txt = cf.read_text(encoding="utf-8", errors="replace").strip()
+            m_num = re.match(r"^图\s*(\d+)（", txt)
+            if not m_num:
+                continue
+            num = int(m_num.group(1))
+            if num not in declared:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=1,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图件目录 {cf.parent.name}/final.caption.txt 声明了图 {num}，但正文缺少对应图注",
+                        snippet=txt[:80],
+                    )
+                )
+            elif declared[num][1] != txt:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=declared[num][0],
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"正文图 {num} 图注与 {cf.parent.name}/final.caption.txt 不一致",
+                        snippet=declared[num][1][:80],
+                    )
+                )
+    return findings
+
+
 def check_document(
     file_label: str,
     text: str,
@@ -353,8 +1050,10 @@ def check_document(
     disabled: set[str],
     term_rules: Sequence[tuple[str, list[str]]],
     is_tex: bool,
+    captions_dir: Path | None = None,
 ) -> list[Finding]:
     findings: list[Finding] = []
+    raw_lines = text.splitlines()
     cleaned_lines = strip_non_prose_preserve_lines(text, is_tex=is_tex)
     full_clean = "\n".join(cleaned_lines)
     lang = detect_language(full_clean) if lang_option == "auto" else lang_option
@@ -613,6 +1312,30 @@ def check_document(
                         )
                     )
 
+    # 10. 学术标题与正文问号检查
+    if "academic-question-mark" not in disabled:
+        findings.extend(check_academic_question_marks(file_label, raw_lines, is_tex=is_tex))
+
+    # 11. 设计/建模章前向剧透检查
+    if "design-forward-ref" not in disabled:
+        findings.extend(check_design_forward_refs(file_label, raw_lines, is_tex=is_tex))
+
+    # 12. 数学公式自定义下标符号定义与孤立符号检查
+    if "math-symbol-definition" not in disabled:
+        findings.extend(check_math_symbol_definitions(file_label, raw_lines, is_tex=is_tex))
+
+    # 13. 代码代号泄露、斜杠黑话与拗口长名词检查
+    if "jargon-and-code-leak" not in disabled:
+        findings.extend(check_jargon_and_code_leak(file_label, raw_lines, is_tex=is_tex))
+
+    # 14. 摘要长括号补丁与非局限章防御性审计补丁检查
+    if "audit-patch-and-paren-bloat" not in disabled:
+        findings.extend(check_audit_patch_and_paren_bloat(file_label, raw_lines, is_tex=is_tex))
+
+    # 15. 图号连贯性与图注文件同步检查
+    if "figure-seq-and-captions" not in disabled:
+        findings.extend(check_figure_seq_and_captions(file_label, raw_lines, captions_dir, is_tex=is_tex))
+
     return findings
 
 
@@ -786,6 +1509,75 @@ To our knowledge, Victima is the first mechanism to store TLB entries in the L2 
         print(f"自测失败：干净中文样本出现误报：{clean_zh_findings}", file=sys.stderr)
         return 1
 
+    # 新增 6 条学术建模与中文可读性门禁自测
+    sample_new_bad = """## 摘要
+本文给出结论（固定任务省时口径下 6 TB 回本上限为 15.2 美元且 8 TB 为 11.4 美元并另扣扩展卡费与维保）。
+
+## 三、多约束建模设计框架
+### 3.1 卸什么？
+由第 5 章洞察二可知，设容量允许区间为 $r \\in [0, u]$（$u = \\min(1, r_{\\text{cap}})$）。令 $C_{\\text{GB}} = 1000\\,C_{\\text{TB}}$。
+
+## 四、评测结果
+图 1 与图 3 展示 M16:1 与 5 层/级 浅流水级下的免重算算量保留率和 eta_slope。精确因果尚待控制变量消融验证，非独立零误差检验。
+
+> **图 1（示例图一）**。说明。
+> **图 3（示例图三）**。跳过了图 2。
+"""
+    new_findings = check_document(
+        "<selftest-new.md>",
+        sample_new_bad,
+        lang_option="zh",
+        max_en_words=35,
+        max_zh_chars=65,
+        disabled=set(),
+        term_rules=[],
+        is_tex=False,
+    )
+    new_rules = {f.rule for f in new_findings}
+    expected_new = {
+        "academic-question-mark",
+        "design-forward-ref",
+        "math-symbol-definition",
+        "jargon-and-code-leak",
+        "audit-patch-and-paren-bloat",
+        "figure-seq-and-captions",
+    }
+    missing_new = expected_new - new_rules
+    if missing_new:
+        print(f"自测失败：新增 6 条规则缺少预期检出：{sorted(missing_new)}", file=sys.stderr)
+        return 1
+
+    # 干净建模样本应零误报
+    sample_new_clean = """## 摘要
+本文构建多约束建模框架，优先筛选高性价比张量并吃透主机内存。
+
+## 三、多约束建模设计框架
+### 3.1 容量上限与卸载窗口
+记单机可用空间最多装下的激活占比为容量上限比例 $r_{\\text{cap}}$，并记可行上限 $u = \\min(1, r_{\\text{cap}})$。
+在容量区间 $r \\in [0, u]$ 内，步时随 $r$ 线性下降；完整证明见附录定理 A.1。
+
+## 四、评测结果
+图 1 展示每级分到 5 层的模型在不同容量下的省算保留率（相对全量保留的可省重算比例）。
+
+> **图 1（容量扫描与省算保留率）**。说明完整清晰。
+
+## 五、局限与讨论
+精确因果尚待真机控制变量消融验证。
+"""
+    clean_new_findings = check_document(
+        "<selftest-new-clean.md>",
+        sample_new_clean,
+        lang_option="zh",
+        max_en_words=35,
+        max_zh_chars=65,
+        disabled=set(),
+        term_rules=[],
+        is_tex=False,
+    )
+    if clean_new_findings:
+        print(f"自测失败：干净建模样本出现误报：{clean_new_findings}", file=sys.stderr)
+        return 1
+
     # BibTeX 检查自测
     import tempfile
 
@@ -835,6 +1627,11 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     )
     parser.add_argument("--bib", action="append", default=[], help="额外检查的 BibTeX 文件路径（可重复传入）")
     parser.add_argument(
+        "--captions-dir",
+        default="",
+        help="图件工作目录路径（用于校验 */final.caption.txt 与正文图注逐字一致）",
+    )
+    parser.add_argument(
         "--disable",
         default="",
         help=f"以逗号分隔禁用规则（可选：{', '.join(ALL_RULES)}）",
@@ -866,6 +1663,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"错误：{exc}", file=sys.stderr)
         return 2
 
+    captions_dir = Path(args.captions_dir) if args.captions_dir else None
     findings: list[Finding] = []
 
     if args.files:
@@ -886,6 +1684,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                     disabled=disabled,
                     term_rules=term_rules,
                     is_tex=is_tex,
+                    captions_dir=captions_dir,
                 )
             )
     elif not args.bib:
@@ -900,6 +1699,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 disabled=disabled,
                 term_rules=term_rules,
                 is_tex=False,
+                captions_dir=captions_dir,
             )
         )
 
