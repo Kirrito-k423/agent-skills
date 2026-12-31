@@ -109,39 +109,45 @@ SAFARI 规范最强调的方法论模板。几乎所有实验图都应按以下�
 ### 英文五步骨架（源自 SafariWiki）
 
 ```text
-[1. Goal & Setup]
-To show [claim / aspect], we study [experiment / comparison across X].
+[1. Goal]
+To show [claim / aspect], we evaluate [target mechanism / hypothesis].
 
-[2. Figure Explanation]
+[2. Setup]
+We conduct [experiment / comparison across X workloads and Y baselines under Z conditions].
+
+[3. Figure Explanation]
 Figure XXX shows [what is plotted, exact metrics, normalization/baseline, x-axis and y-axis meanings].
 
-[3. N Major Observations — Descending Order of Importance]
+[4. N Major Observations — Descending Order of Importance]
 We make N major observations.
 First, [most important finding with concrete numbers] because [causal reasoning / mechanism insight].
 Second, [second most important finding] due to (i) [reason 1] and (ii) [reason 2].
 ...
 Finally, [additional notable trend or corner case and why it happens].
 
-[4. Major Conclusion]
+[5. Major Conclusion]
 We conclude that [high-level takeaway supported directly by the figure].
 ```
 
 ### 中文五步骨架
 
 ```text
-[1. 实验目标与设置]
-为验证 [待证主张]，本文在 [负载/条件] 下对比分析 [方案列表] 的 [目标维度]。
+[1. 实验目标]
+为验证 [待证主张]，本节考察 [核心机制/关键权衡]。
 
-[2. 图表说明]
+[2. 实验设置]
+我们在 [负载/硬件/约束条件] 下对比 [方案列表] 的 [目标维度]。
+
+[3. 图表说明]
 图 X 展示了 [展示对象]，横轴为 [含义]，纵轴为 [指标、单位及归一化基准]。
 
-[3. 按重要性降序的 N 条关键观察]
+[4. 按重要性降序的 N 条关键观察]
 由此得到 N 条核心观察。第一，[最重要结论与具体数字]，原因在于 [底层机制解释]。
 第二，[次重要发现]，主要源于（一）[原因 1] 与（二）[原因 2]。
 ……
 最后，[边界现象或特定负载特征及其成因]。
 
-[4. 阶段结论]
+[5. 阶段结论]
 综上可知，[紧扣本图证据的高层结论]。
 ```
 
@@ -180,7 +186,7 @@ SAFARI 规范严禁把相关工作写成“A 做了 X；B 做了 Y；C 做了 Z�
 
 ---
 
-## 10. 细节与实操九技检查表（Tips 1–9）
+## 10. SAFARI 九技与七项扩展检查表（Tips 1–16）
 
 | 编号 | 规则 | 审校与润色检查动作 |
 |---|---|---|
@@ -196,5 +202,7 @@ SAFARI 规范严禁把相关工作写成“A 做了 X；B 做了 Y；C 做了 Z�
 | **Tip 10** | 零代码泄露与朗读测试 | 拦截脚本配置代号（如 `M16:1`、`DS1/5`）、斜杠黑话（如 `5 层/级`）、裸下划线变量与连缀 ≥7 字的拗口名词，统一转译为外行可读短语 |
 | **Tip 11** | 符号定义与最小算术桥 | 核查每个公式符号首现就近释义、无单次孤立符号、无易看反换算式；反直觉数字/倍率跃迁须补齐“单位换算 + 分项加和” |
 | **Tip 12** | 陈述语体、单向引用与补丁断舍离 | 清零标题与正文问号、设计章前向剧透；删去与主结论无关的支线数据点及其多层防御性免责补丁 |
-| **Tip 13** | 产出 PDF 自带双层目录 | 凡导出论文 PDF，必须包含完整多级 **PDF 侧边栏书签大纲（Bookmarks/Outline）**，且单栏长文/中文研究报告 PDF 须在摘要后、第一章前附带**可点击内嵌目录（含真实页码与内部跳转锚点）**；交付前用 `scripts/check_pdf_toc.py` 校验通过 |
+| **Tip 13** | 默认交付 arXiv / 顶会双栏 LaTeX PDF 与书签大纲 | 默认以 `acmart` `sigconf` 双栏 LaTeX 源码（参照 `arXiv:2310.04158`）编译输出可投稿 PDF（含完整多级侧边栏书签大纲，用 `scripts/check_pdf_toc.py --tex main.tex --no-inline-toc` 校验）；仅单栏内部长文另附可点击内嵌目录 |
 | **Tip 14** | 多维结论分层收束并拆除写作脚手架 | 面对“既要看懂总体趋势、又要多维考虑全面”的选型/建模论文，按“总体结论 + 2–4 条关键边界条件 + 附录对照表”组织；**严禁把“采用三层结构”“主航道”“换档开关”“细表沉附录”等元写作话术和生造比喻残留在正文或图内** |
+| **Tip 15** | 画图强制联动 `$paper-figure-draw` | 所有论文插图的新建、重绘与体检一律调用 `$paper-figure-draw`，先从当前模板实测 `\textwidth` 与 `\columnwidth` 并用 `figcheck.py --tex-pt` 换算槽宽（`504/240 bp` 仅为 `acmart sigconf` 典型参考值），输出单页矢量 `.pdf` 直插 LaTeX，确保 `figcheck.py` 0 ERROR 与图注逐字同步 |
+| **Tip 16** | 多厂商 AI 对抗与研发锚点显性留白 | 默认启用至少两家不同厂商顶级 AI（如 Google + OpenAI）独立对抗与盲审；研发迭代途中用显性留白框标出待补实验/待调研缺口，以双栏 PDF 作为用户与多 AI 协同演进的唯一锚点，终稿前清零全部留白 |

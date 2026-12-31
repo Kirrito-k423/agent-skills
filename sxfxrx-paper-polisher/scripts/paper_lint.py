@@ -220,7 +220,14 @@ class ChineseArgumentParser(argparse.ArgumentParser):
         replacements = (
             ("the following arguments are required:", "缺少必需参数："),
             ("unrecognized arguments:", "无法识别的参数："),
-            ("expected one argument", "需要一个值"),
+            ("ignored explicit argument", "忽略多余的显式参数"),
+            ("expected one argument", "需要一个参数值"),
+            ("expected at least one argument", "至少需要一个参数值"),
+            ("invalid int value:", "无效的整数值："),
+            ("invalid float value:", "无效的浮点数值："),
+            ("invalid choice:", "无效的选项："),
+            ("choose from", "可选值为"),
+            ("not allowed with argument", "不能与以下参数同时使用"),
             ("argument ", "参数 "),
         )
         for source, target in replacements:
@@ -910,16 +917,514 @@ def check_audit_patch_and_paren_bloat(file_label: str, raw_lines: Sequence[str],
     return findings
 
 
+def _extract_tex_balanced_pair(text: str, pos: int, open_ch: str = "{", close_ch: str = "}") -> tuple[str | None, int]:
+    if pos >= len(text) or text[pos] != open_ch:
+        return None, pos
+    depth = 0
+    brace_depth = 0
+    start = pos + 1
+    i = pos
+    while i < len(text):
+        ch = text[i]
+        if ch == "\\" and i + 1 < len(text):
+            i += 2
+            continue
+        if open_ch == "[":
+            if ch == "{":
+                brace_depth += 1
+            elif ch == "}" and brace_depth > 0:
+                brace_depth -= 1
+            elif brace_depth == 0:
+                if ch == "[":
+                    depth += 1
+                elif ch == "]":
+                    depth -= 1
+                    if depth == 0:
+                        return text[start:i], i + 1
+        else:
+            if ch == open_ch:
+                depth += 1
+            elif ch == close_ch:
+                depth -= 1
+                if depth == 0:
+                    return text[start:i], i + 1
+        i += 1
+    return None, pos
+
+
+def _unwrap_tex_caption(raw: str) -> str:
+    """递归展开 LaTeX 图注格式宏，完整保留数值、小数点、正负号、上下标、数学符号与未知命令边界。"""
+    out: list[str] = []
+    i = 0
+    n = len(raw)
+    unwrap = {
+        "textbf",
+        "textit",
+        "emph",
+        "texttt",
+        "textrm",
+        "textsf",
+        "mathrm",
+        "text",
+        "ensuremath",
+        "mbox",
+        "textsuperscript",
+        "textsubscript",
+        "nolinkurl",
+        "path",
+    }
+    cnum_map = {"1": "①", "2": "②", "3": "③", "4": "④", "5": "⑤"}
+    sym_map = {
+        "times": "×",
+        "div": "÷",
+        "pm": "±",
+        "mp": "∓",
+        "rightarrow": "→",
+        "to": "→",
+        "leftarrow": "←",
+        "uparrow": "↑",
+        "downarrow": "↓",
+        "le": "≤",
+        "leq": "≤",
+        "ge": "≥",
+        "geq": "≥",
+        "ne": "≠",
+        "neq": "≠",
+        "approx": "≈",
+        "sim": "~",
+        "infty": "∞",
+        "propto": "∝",
+        "varepsilon": "ε",
+        "epsilon": "ε",
+        "kappa": "κ",
+        "beta": "β",
+        "gamma": "γ",
+        "eta": "η",
+        "alpha": "α",
+        "rho": "ρ",
+        "mu": "μ",
+        "tau": "τ",
+        "Delta": "Δ",
+        "cdot": "·",
+        "textperiodcentered": "·",
+        "max": "max",
+        "min": "min",
+        "quad": " ",
+        "qquad": " ",
+    }
+    while i < n:
+        ch = raw[i]
+        if ch == "\\":
+            if i + 1 < n and raw[i + 1] in "%&_$#{}":
+                out.append(raw[i + 1])
+                i += 2
+                continue
+            if i + 1 < n and raw[i + 1] in ",;! ":
+                i += 2
+                continue
+            m = re.match(r"\\([A-Za-z]+)\*?", raw[i:])
+            if m:
+                cmd = m.group(1)
+                idx = i + m.end()
+                while idx < n and raw[idx].isspace():
+                    idx += 1
+                if cmd == "cnum":
+                    arg, after = _extract_tex_balanced_pair(raw, idx, "{", "}")
+                    if arg is not None:
+                        out.append(cnum_map.get(arg.strip(), arg.strip()))
+                        i = after
+                        continue
+                if cmd in unwrap:
+                    arg, after = _extract_tex_balanced_pair(raw, idx, "{", "}")
+                    if arg is not None:
+                        out.append(_unwrap_tex_caption(arg))
+                        i = after
+                        continue
+                if cmd in sym_map:
+                    out.append(sym_map[cmd])
+                    i = idx
+                    continue
+                # 未知数学/格式命令用显式起止边界包裹，防止 \sin h(x) 与 \sinh(x) 或两侧数字粘连
+                out.append(f"<{cmd}>")
+                i = idx
+                continue
+            i += 1
+            continue
+        if ch in "${}":
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _norm_caption_for_sync(text: str) -> str:
+    """严格规范化图注文本：保留大小写（区分 MB/Mb）、小数点、正负号、范围、数学符号与方向符。"""
+    s = re.sub(r"^图\s*\d+[（(]", "", text.strip())
+    s = _unwrap_tex_caption(s)
+    # TeX 范围连字符 -- 与 Unicode en-dash – 统一为 –；单负号 − 与 - 统一为 '-' 并贴紧后续数字
+    s = s.replace("---", "—").replace("--", "–").replace("−", "-")
+    s = re.sub(r"(?<![\dA-Za-z])-\s+(?=\d)", "-", s)
+    # 统一数字千分位逗号（如 4,500 与 4500 等价），绝不删除小数点
+    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
+    # 仅处理变量上标 * 写作 ^* 的等价形式（r^* 与 r* 等价）
+    s = s.replace("^*", "*")
+    # 仅剥离非数字间的装饰性句点与冒号（保留 1.5、1:2）
+    s = re.sub(r"(?<!\d)\.(?!\d)", "", s)
+    s = re.sub(r"(?<!\d):(?!\d)", "", s)
+    # 保留大小写及 +, -, –, ±, ↑, ↓, *, /, %, <, >, =, ≤, ≥, ×, ÷, →, \unknown 等全部语义字符
+    s = re.sub(r"[\s`_（）()【】《》：、，,。;；\"'“”]+", "", s)
+    return s
+
+
+def _extract_caption_numbers(text: str) -> list[str]:
+    """提取图注中全部带符号数值与百分比（如 -1.5%、1.5%、15%、22.3），用于独立防漂移核验。"""
+    s = re.sub(r"^图\s*\d+[（(]", "", text.strip())
+    s = _unwrap_tex_caption(s).replace("---", "—").replace("--", "–").replace("−", "-")
+    s = re.sub(r"(?<![\dA-Za-z])-\s+(?=\d)", "-", s)
+    s = re.sub(r"(?<=\d),(?=\d{3}(?!\d))", "", s)
+    return re.findall(r"(?:(?<![\d.])[-+])?\d+(?:\.\d+)?%?", s)
+
+
+def _scan_tex_line_lex_for_figs(line: str) -> str:
+    """单遍自左向右词法扫描：先屏蔽 \\verb<delim>...<delim>（保护其中 %），再对外部未转义 % 截断注释。"""
+    out: list[str] = []
+    i = 0
+    n = len(line)
+    while i < n:
+        ch = line[i]
+        if ch == "\\" and line.startswith(r"\verb", i) and (i + 5 == n or not line[i + 5].isalpha()):
+            bs = 0
+            j_bs = i - 1
+            while j_bs >= 0 and line[j_bs] == "\\":
+                bs += 1
+                j_bs -= 1
+            if bs % 2 == 0:
+                j = i + 5
+                if j < n and line[j] == "*":
+                    j += 1
+                if j < n:
+                    delim = line[j]
+                    end = line.find(delim, j + 1)
+                    if end != -1:
+                        out.append(" ")
+                        i = end + 1
+                        continue
+        if ch == "%":
+            bs = 0
+            j_bs = i - 1
+            while j_bs >= 0 and line[j_bs] == "\\":
+                bs += 1
+                j_bs -= 1
+            if bs % 2 == 0:
+                break
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def _strip_tex_comments_and_verbatim_for_figs(raw_lines: Sequence[str]) -> str:
+    """逐行剥离行内 \\verb、注释与 verbatim/lstlisting/minted/comment 环境，严格保留行数对应。"""
+    out: list[str] = []
+    active_env: str | None = None
+    begin_re = re.compile(r"\\begin\{(verbatim\*?|lstlisting|minted|comment)\}")
+    for ln in raw_lines:
+        if active_env is not None:
+            end_tok = f"\\end{{{active_env}}}"
+            idx = ln.find(end_tok)
+            if idx != -1:
+                out.append(_scan_tex_line_lex_for_figs(ln[idx + len(end_tok) :]))
+                active_env = None
+            else:
+                out.append("")
+            continue
+        clean = _scan_tex_line_lex_for_figs(ln)
+        mb = begin_re.search(clean)
+        if mb:
+            env = mb.group(1)
+            prefix = clean[: mb.start()]
+            rest = clean[mb.end() :]
+            end_tok = f"\\end{{{env}}}"
+            ei = rest.find(end_tok)
+            if ei != -1:
+                out.append(prefix + " " + rest[ei + len(end_tok) :])
+            else:
+                out.append(prefix)
+                active_env = env
+        else:
+            out.append(clean)
+    return "\n".join(out)
+
+
+def _check_tex_figures_and_captions(
+    file_label: str,
+    raw_lines: Sequence[str],
+    captions_dir: Path | None,
+) -> list[Finding]:
+    """校验 LaTeX figure/figure* 栈式环境配对、\\label/\\ref 死引用以及与 final.caption.txt 的严格一一同步。"""
+    findings: list[Finding] = []
+    full_text = _strip_tex_comments_and_verbatim_for_figs(raw_lines)
+
+    def _line_of(offset: int) -> int:
+        return full_text.count("\n", 0, offset) + 1
+
+    # 栈式检测 figure / figure* 环境配对与起止顺序（拦截 \end{figure}\begin{figure} 与未闭合环境）
+    env_stack: list[tuple[str, int]] = []
+    fig_spans: list[tuple[int, int, str]] = []
+    for em in re.finditer(r"\\(begin|end)\{(figure\*?)\}", full_text):
+        kind, env_name = em.group(1), em.group(2)
+        if kind == "begin":
+            env_stack.append((env_name, em.end()))
+        else:
+            if not env_stack or env_stack[-1][0] != env_name:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=_line_of(em.start()),
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"LaTeX \\end{{{env_name}}} 缺少匹配的 \\begin{{{env_name}}}（环境起止顺序错乱）",
+                        snippet=em.group(0),
+                    )
+                )
+            else:
+                _, body_start = env_stack.pop()
+                fig_spans.append((body_start, em.start(), full_text[body_start : em.start()]))
+    for env_name, pos_open in env_stack:
+        findings.append(
+            Finding(
+                file=file_label,
+                line=_line_of(pos_open),
+                rule="figure-seq-and-captions",
+                severity="error",
+                message=f"LaTeX \\begin{{{env_name}}} 环境未闭合",
+                snippet=f"\\begin{{{env_name}}}",
+            )
+        )
+
+    declared_labels: dict[str, int] = {}
+    figs_by_dir: dict[str, list[tuple[int, int, str]]] = defaultdict(list)
+    figs_by_idx: dict[int, tuple[int, str, str | None]] = {}
+
+    cap_cmd_re = re.compile(r"\\caption(?![A-Za-z])")
+    for fig_idx, (body_start, _, block) in enumerate(fig_spans, start=1):
+        base_line = _line_of(body_start)
+
+        cap_text = ""
+        cm = cap_cmd_re.search(block)
+        if cm:
+            pos = cm.end()
+            while pos < len(block) and block[pos].isspace():
+                pos += 1
+            if pos < len(block) and block[pos] == "[":
+                _, pos = _extract_tex_balanced_pair(block, pos, "[", "]")
+                while pos < len(block) and block[pos].isspace():
+                    pos += 1
+            extracted, _ = _extract_tex_balanced_pair(block, pos, "{", "}")
+            if extracted is not None:
+                cap_text = extracted.strip()
+        if not cap_text:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=base_line,
+                    rule="figure-seq-and-captions",
+                    severity="error",
+                    message=f"LaTeX 第 {fig_idx} 个 figure 环境缺少有效 \\caption{{...}}",
+                    snippet=block.strip()[:80],
+                )
+            )
+
+        lm = re.search(r"\\label(?![A-Za-z])\s*\{([^}]+)\}", block)
+        if not lm:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=base_line,
+                    rule="figure-seq-and-captions",
+                    severity="warn",
+                    message=f"LaTeX 第 {fig_idx} 个 figure 环境缺少 \\label{{fig:...}}，无法自动核验引用",
+                    snippet=cap_text[:80],
+                )
+            )
+        else:
+            lbl = lm.group(1).strip()
+            if lbl in declared_labels:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=base_line,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图标签重复：\\label{{{lbl}}}（首次出现在第 {declared_labels[lbl]} 行）",
+                        snippet=lbl,
+                    )
+                )
+            else:
+                declared_labels[lbl] = base_line
+
+        inc_dir: str | None = None
+        im = re.search(r"\\includegraphics(?![A-Za-z])\s*(?:\[[^\]]*\])?\s*\{([^}]+)\}", block)
+        if im:
+            inc_path = Path(im.group(1).strip())
+            if inc_path.parent.name and inc_path.parent.name not in {".", ".."}:
+                inc_dir = inc_path.parent.name
+                figs_by_dir[inc_dir].append((fig_idx, base_line, cap_text))
+        figs_by_idx[fig_idx] = (base_line, cap_text, inc_dir)
+
+    # 无条件校验正文对 fig:* 标签的死引用（支持命令与花括号间合法空白 \ref {fig:...}）
+    for rm in re.finditer(r"\\ref(?![A-Za-z])\s*\{(fig:[^}]+)\}", full_text):
+        ref_lbl = rm.group(1).strip()
+        if ref_lbl not in declared_labels:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=_line_of(rm.start()),
+                    rule="figure-seq-and-captions",
+                    severity="error",
+                    message=f"LaTeX 正文引用了未定义的图标签：\\ref{{{ref_lbl}}}",
+                    snippet=ref_lbl,
+                )
+            )
+
+    # 严格一一对应校验 LaTeX figure 与 --captions-dir 下 */final.caption.txt
+    if captions_dir is not None:
+        if not captions_dir.is_dir():
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=1,
+                    rule="figure-seq-and-captions",
+                    severity="error",
+                    message=f"指定的 --captions-dir 目录不存在：{captions_dir}",
+                    snippet="",
+                )
+            )
+            return findings
+        cap_files = sorted(captions_dir.glob("*/final.caption.txt"))
+        if not cap_files:
+            findings.append(
+                Finding(
+                    file=file_label,
+                    line=1,
+                    rule="figure-seq-and-captions",
+                    severity="warn",
+                    message=f"在 {captions_dir} 下未找到任何 */final.caption.txt",
+                    snippet="",
+                )
+            )
+        consumed_fig_indices: dict[int, str] = {}
+        for cf in cap_files:
+            txt = cf.read_text(encoding="utf-8", errors="replace").strip()
+            dir_name = cf.parent.name
+            m_num = re.match(r"^图\s*(\d+)[（(]", txt)
+            declared_fig_num = int(m_num.group(1)) if m_num else None
+
+            matched_idx: int | None = None
+            line_no = 1
+            cap_tex = ""
+
+            if dir_name in figs_by_dir:
+                for cand_idx, cand_line, cand_cap in figs_by_dir[dir_name]:
+                    if cand_idx not in consumed_fig_indices:
+                        matched_idx, line_no, cap_tex = cand_idx, cand_line, cand_cap
+                        break
+            elif declared_fig_num is not None and declared_fig_num in figs_by_idx:
+                cand_line, cand_cap, cand_dir = figs_by_idx[declared_fig_num]
+                # 若 LaTeX 明确引用了不同目录（如 f1），禁止由另一个目录（如 f2）按图号兜底冒充
+                if cand_dir is not None and cand_dir != dir_name:
+                    findings.append(
+                        Finding(
+                            file=file_label,
+                            line=cand_line,
+                            rule="figure-seq-and-captions",
+                            severity="error",
+                            message=f"图件目录不匹配：图 {declared_fig_num} 在 LaTeX 中引用目录 {cand_dir}，不能由 {dir_name}/final.caption.txt 替代",
+                            snippet=txt[:80],
+                        )
+                    )
+                    continue
+                matched_idx, line_no, cap_tex = declared_fig_num, cand_line, cand_cap
+
+            if matched_idx is None:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=1,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图件目录 {dir_name}/final.caption.txt 未在 LaTeX figure 环境中唯一匹配",
+                        snippet=txt[:80],
+                    )
+                )
+                continue
+
+            if matched_idx in consumed_fig_indices:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=line_no,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图 {matched_idx} 被多个外部图注文件重复匹配（{consumed_fig_indices[matched_idx]} 与 {dir_name}）",
+                        snippet=txt[:80],
+                    )
+                )
+                continue
+            consumed_fig_indices[matched_idx] = dir_name
+
+            if declared_fig_num is not None and declared_fig_num != matched_idx:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=line_no,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"图号不一致：{dir_name}/final.caption.txt 标注为图 {declared_fig_num}，但 LaTeX 中排在第 {matched_idx} 幅图",
+                        snippet=txt[:80],
+                    )
+                )
+                continue
+
+            nums_tex = _extract_caption_numbers(cap_tex)
+            nums_txt = _extract_caption_numbers(txt)
+            if nums_tex != nums_txt or _norm_caption_for_sync(cap_tex) != _norm_caption_for_sync(txt):
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=line_no,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"LaTeX 图注（图 {matched_idx} / {dir_name}）与 {dir_name}/final.caption.txt 存在数值、单位大小写、符号或文字偏差",
+                        snippet=cap_tex[:80],
+                    )
+                )
+
+        for fig_idx, (line_no, cap_tex, inc_dir) in sorted(figs_by_idx.items()):
+            if fig_idx not in consumed_fig_indices:
+                findings.append(
+                    Finding(
+                        file=file_label,
+                        line=line_no,
+                        rule="figure-seq-and-captions",
+                        severity="error",
+                        message=f"LaTeX 第 {fig_idx} 幅图（目录 {inc_dir or '未知'}）缺少对应的外部 final.caption.txt",
+                        snippet=cap_tex[:80],
+                    )
+                )
+    return findings
+
+
 def check_figure_seq_and_captions(
     file_label: str,
     raw_lines: Sequence[str],
     captions_dir: Path | None,
     is_tex: bool,
 ) -> list[Finding]:
-    """校验 Markdown 文稿图号连贯性、死引用，以及与图件目录 final.caption.txt 的逐字同步。"""
-    findings: list[Finding] = []
+    """校验 Markdown/LaTeX 文稿图号连贯性、死引用，以及与图件目录 final.caption.txt 的同步。"""
     if is_tex:
-        return findings
+        return _check_tex_figures_and_captions(file_label, raw_lines, captions_dir)
+    findings: list[Finding] = []
 
     in_fence = False
     declared: dict[int, tuple[int, str]] = {}
@@ -1599,7 +2104,88 @@ To our knowledge, Victima is the first mechanism to store TLB entries in the L2 
         print(f"自测失败：BibTeX 检查条目不足（预期 >=4，实际 {len(bib_findings)}）：{bib_findings}", file=sys.stderr)
         return 1
 
-    print("自测通过：所有中英文挑刺规则、干净样本零误报与 BibTeX 检查均符合预期。")
+    # LaTeX figure/caption/label 同步、数值/符号防漂移与边界反例自测
+    with tempfile.TemporaryDirectory(prefix="paper_lint_tex_fig_") as td:
+        td_path = Path(td)
+        cap_dir = td_path / "studio"
+        (cap_dir / "fig01").mkdir(parents=True)
+        (cap_dir / "fig01" / "final.caption.txt").write_text("图 1（系统总览）。Gain 1.5%。", encoding="utf-8")
+        tex_ok = (
+            "\\begin{figure*}[t]\n"
+            "\\captionsetup{font=small}\n"
+            "\\includegraphics[width=\\textwidth]{../studio/fig01/final.pdf}\n"
+            "\\caption[Pre{]}]{\\textbf{系统总览。} Gain 1.5\\%。}\n"
+            "\\label{fig:overview}\n"
+            "\\end{figure*}\n"
+            "见图~\\ref{fig:overview}。\n"
+        )
+        ok_res = check_figure_seq_and_captions("ok.tex", tex_ok.splitlines(), cap_dir, is_tex=True)
+        if ok_res:
+            print(f"自测失败：合法 LaTeX 图注同步产生误报：{ok_res}", file=sys.stderr)
+            return 1
+        # 反例：十倍数值漂移、正负号反转、图号错位、\pm / \uparrow / 单位大小写 MB vs Mb、重复目录图注、错目录兜底、逆序环境、\verb|100%| \ref {fig:ghost}
+        for bad_cap, desc in [
+            ("图 1（系统总览）。Gain 15%。", "十倍数值漂移"),
+            ("图 1（系统总览）。Gain −1.5%。", "正负号反转"),
+            ("图 99（系统总览）。Gain 1.5%。", "图号错位"),
+        ]:
+            (cap_dir / "fig01" / "final.caption.txt").write_text(bad_cap, encoding="utf-8")
+            res = check_figure_seq_and_captions("drift.tex", tex_ok.splitlines(), cap_dir, is_tex=True)
+            if not res:
+                print(f"自测失败：LaTeX 图注反例「{desc}」未被检出。", file=sys.stderr)
+                return 1
+        # \pm / \uparrow / MB vs Mb
+        tex_sym = (
+            "\\begin{figure}[t]\\includegraphics{../studio/fig01/final.pdf}"
+            "\\caption{Gain $1\\pm 2$, $1\\uparrow$, 1.5 MB}\\label{fig:s}\\end{figure}\n"
+        )
+        (cap_dir / "fig01" / "final.caption.txt").write_text("图 1（Gain 1±2, 1↑, 1.5 MB）", encoding="utf-8")
+        if check_figure_seq_and_captions("sym_ok.tex", tex_sym.splitlines(), cap_dir, is_tex=True):
+            print("自测失败：合法 \\pm / \\uparrow / MB 图注产生误报。", file=sys.stderr)
+            return 1
+        for bad_sym, desc in [
+            ("图 1（Gain 12, 1↑, 1.5 MB）", "吞并 \\pm"),
+            ("图 1（Gain 1±2, 1↓, 1.5 MB）", "箭头反转"),
+            ("图 1（Gain 1±2, 1↑, 1.5 Mb）", "单位大小写 MB vs Mb"),
+        ]:
+            (cap_dir / "fig01" / "final.caption.txt").write_text(bad_sym, encoding="utf-8")
+            if not check_figure_seq_and_captions("sym_bad.tex", tex_sym.splitlines(), cap_dir, is_tex=True):
+                print(f"自测失败：LaTeX 图注反例「{desc}」未被检出。", file=sys.stderr)
+                return 1
+        # 反例：\sin h(x) 与 \sinh(x) 命令边界不得粘连判等
+        tex_sin1 = "\\begin{figure}[t]\\includegraphics{../studio/fig01/final.pdf}\\caption{Curve $\\sin h(x)$}\\label{fig:sin}\\end{figure}\n"
+        (cap_dir / "fig01" / "final.caption.txt").write_text("图 1（Curve $\\sinh(x)$）", encoding="utf-8")
+        if not check_figure_seq_and_captions("sin_bad.tex", tex_sin1.splitlines(), cap_dir, is_tex=True):
+            print("自测失败：\\sin h(x) 与 \\sinh(x) 命令边界粘连未被拦截。", file=sys.stderr)
+            return 1
+        # 重复外部图注目录 & 错目录兜底
+        (cap_dir / "fig01" / "final.caption.txt").write_text("图 1（系统总览）。Gain 1.5%。", encoding="utf-8")
+        (cap_dir / "fig01_dup").mkdir(parents=True)
+        (cap_dir / "fig01_dup" / "final.caption.txt").write_text("图 1（系统总览）。Gain 1.5%。", encoding="utf-8")
+        if not check_figure_seq_and_captions("dup_dir.tex", tex_ok.splitlines(), cap_dir, is_tex=True):
+            print("自测失败：重复外部图注目录未被拦截。", file=sys.stderr)
+            return 1
+        (cap_dir / "fig01_dup" / "final.caption.txt").unlink()
+        (cap_dir / "fig01_dup").rmdir()
+        # 反例：\verb|100%| \ref {fig:ghost}、逆序环境、未闭合环境
+        if not check_figure_seq_and_captions("ghost.tex", ["\\verb|100%| 见图~\\ref {fig:ghost}。"], None, is_tex=True):
+            print("自测失败：\\verb|100%| 后带空格 \\ref {fig:ghost} 未被拦截。", file=sys.stderr)
+            return 1
+        if not check_figure_seq_and_captions("rev.tex", ["\\end{figure}\\begin{figure}"], None, is_tex=True):
+            print("自测失败：逆序 \\end{figure}\\begin{figure} 未被拦截。", file=sys.stderr)
+            return 1
+        two_figs = tex_ok + (
+            "\\begin{figure}[t]\n\\includegraphics{../studio/fig02/final.pdf}\n"
+            "\\caption{第二图}\n\\label{fig:two}\n\\end{figure}\n"
+        )
+        if not check_figure_seq_and_captions("two.tex", two_figs.splitlines(), cap_dir, is_tex=True):
+            print("自测失败：第二幅图缺少外部 final.caption.txt 未被拦截。", file=sys.stderr)
+            return 1
+        if not check_figure_seq_and_captions("unclosed.tex", ["\\begin{figure}[t]", "\\caption{X}"], None, is_tex=True):
+            print("自测失败：未闭合 figure 环境未被拦截。", file=sys.stderr)
+            return 1
+
+    print("自测通过：所有中英文挑刺规则、LaTeX 图注数值/符号防漂移核验、干净样本零误报与 BibTeX 检查均符合预期。")
     return 0
 
 

@@ -1,4 +1,4 @@
 interface:
-  display_name: "SAFARI 风格论文润色器"
-  short_description: "按 SAFARI 写作规范与顶会范例审校并润色技术论文结构、图表和逐字表达"
-  default_prompt: "使用 $sxfxrx-paper-polisher 按 SAFARI 论文写作规范审校并润色我的技术论文草稿。"
+  display_name: "SAFARI 论文研发锚点与润色器"
+  short_description: "以双栏 LaTeX 论文为核心锚点，多厂商 AI 对抗迭代、留白补充与定稿"
+  default_prompt: "使用 $sxfxrx-paper-polisher 作为研究与开发迭代的核心锚点，联动 $paper-figure-draw 与多家顶级 AI 对抗，起草、留白完善并生成可投稿 arXiv/顶会的双栏 LaTeX PDF。"
