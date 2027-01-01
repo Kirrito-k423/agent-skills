@@ -1,0 +1,15 @@
+{
+  "id": "WorkFilm",
+  "title": "技术成果展示",
+  "subtitle": "从核心设计到真实实验证据",
+  "workType": "paper",
+  "evidenceLabel": "示例工程模板",
+  "width": 1920,
+  "height": 1080,
+  "fps": 30,
+  "bpm": 120,
+  "seed": 950,
+  "totalFrames": 150,
+  "posterFrame": 120,
+  "outputBaseName": "WorkFilm"
+}

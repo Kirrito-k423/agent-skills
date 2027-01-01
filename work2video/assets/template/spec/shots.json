@@ -1,0 +1,16 @@
+{
+  "fps": 30,
+  "bpm": 120,
+  "shots": [
+    {
+      "id": "S01",
+      "from": 0,
+      "duration": 150,
+      "hold": 45,
+      "card": "ConstraintHook",
+      "headline": "技术成果展示模板",
+      "qaFrames": [30, 90, 130],
+      "evidenceIds": []
+    }
+  ]
+}

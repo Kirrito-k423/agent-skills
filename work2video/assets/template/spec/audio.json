@@ -1,0 +1,23 @@
+{
+  "bpm": 120,
+  "sampleRate": 48000,
+  "seed": 950,
+  "aacOffsetFrames": 0,
+  "bgm": {
+    "gainDb": -14.0,
+    "sections": [
+      { "shot": "S01", "energy": 0.55, "kick": "sparse", "hat": false, "pad": 0.7 }
+    ]
+  },
+  "sfx": [
+    {
+      "shot": "S01",
+      "offset": 45,
+      "type": "impact",
+      "gainDb": -3.0,
+      "durationFrames": 20,
+      "duckBgmDb": 3.0,
+      "action": "主标题落定"
+    }
+  ]
+}
